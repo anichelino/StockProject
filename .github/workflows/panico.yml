@@ -1,0 +1,75 @@
+name: Avvisi panico
+
+# Parte da solo dopo ogni giro di "Run Stock App" (ogni 15 minuti). Usa solo i secret di Telegram.
+# Una volta all'ora aggiunge i prezzi nuovi all'archivio e ricalcola le probabilita'.
+# L'archivio vive nella cache; una volta al giorno ne va una copia nel ramo panico-dati.
+on:
+  workflow_run:
+    workflows: ["Run Stock App"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: "Manda solo un messaggio di prova"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write      # solo per la copia giornaliera nel ramo panico-dati
+
+concurrency:
+  group: panico
+  cancel-in-progress: false
+
+jobs:
+  avvisi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -q yfinance pandas numpy requests lxml
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: archivio
+          key: panico-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: panico-
+      - name: Se la cache manca, riparte dalla copia nel ramo panico-dati
+        run: |
+          if ! ls archivio/*_1h.csv.gz >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin panico-dati
+            mkdir -p archivio
+            git archive FETCH_HEAD | tar -x -C archivio
+          fi
+
+      - name: Controlla i cali e impara
+        id: giro
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MODO: ${{ inputs.prova && 'prova' || '' }}
+        run: |
+          sha256sum archivio/stato.json 2>/dev/null > /tmp/prima || true
+          esito=0; python panico/avvisi.py $MODO || esito=$?
+          sha256sum archivio/stato.json 2>/dev/null > /tmp/dopo || true
+          cmp -s /tmp/prima /tmp/dopo || echo "stato=1" >> "$GITHUB_OUTPUT"
+          exit $esito
+
+      - uses: actions/cache/save@v6
+        if: always() && (steps.giro.outputs.imparato || steps.giro.outputs.stato)
+        with:
+          path: archivio
+          key: panico-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Copia giornaliera
+        if: steps.giro.outputs.copia
+        run: |
+          cd archivio
+          git init -q -b panico-dati
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Archivio panico $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" panico-dati
