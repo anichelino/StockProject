@@ -24,14 +24,25 @@ CRYPTO = [
     ("XRP-USD", "XRP", "Crypto"),
     ("SOL-USD", "Solana", "Crypto"),
 ]
-TUTTI = AZIONI + CRYPTO
+# Fondi quotati a New York che seguono il prezzo della materia prima. Non i future: quando il future "scade"
+# e passa al mese dopo, Yahoo mostra salti finti (gas -47% in un giorno a gennaio 2026).
+MATERIE = [
+    ("GLD", "Oro", "Materie prime"),
+    ("SLV", "Argento", "Materie prime"),
+    ("CPER", "Rame", "Materie prime"),
+    ("USO", "Petrolio", "Materie prime"),
+    ("UNG", "Gas naturale", "Materie prime"),
+    ("WEAT", "Grano", "Materie prime"),
+]
+TUTTI = AZIONI + CRYPTO + MATERIE
 NOME = {t: n for t, n, _ in TUTTI}
 CATEGORIA = {t: c for t, _, c in TUTTI}
 E_CRYPTO = {t for t, _, _ in CRYPTO}
+CLASSE = {t: c for c, g in (("azioni", AZIONI), ("crypto", CRYPTO), ("materie", MATERIE)) for t, _, _ in g}
 MERCATO = "SPY"      # riferimento per le azioni; per le crypto minori si usa Bitcoin
 
 
 def riferimento(t):
     if t in E_CRYPTO:
         return None if t == "BTC-USD" else "BTC-USD"
-    return MERCATO
+    return MERCATO if CLASSE[t] == "azioni" else None

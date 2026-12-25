@@ -7,11 +7,12 @@ import json, pathlib
 import numpy as np
 import pandas as pd
 import motore as M
-from titoli import AZIONI, E_CRYPTO, TUTTI, riferimento
+from titoli import CLASSE, E_CRYPTO, TUTTI, riferimento
 
+VERSIONE = 2                     # da alzare quando cambiano titoli o criteri: forza il ricalcolo
 ANNI, PESO_VECCHIO = 15, 0.25
 PRUDENZA = 10                     # casi "medi di gruppo" aggiunti a ogni titolo: pochi casi = stima piu' cauta
-MINP, MINEXTRA = 0.65, 0.08       # probabilita' minima e vantaggio minimo per mandare un avviso
+MINP, MINEXTRA = 0.60, 0.05       # probabilita' minima e vantaggio minimo per mandare un avviso
 INIZIO = {"MCD": "1969-01-01"}    # nel 1968 Yahoo ha un frazionamento non corretto (-50% finto)
 COL = ["Open", "High", "Low", "Close", "Volume"]
 
@@ -82,7 +83,7 @@ def frazione(valori, pes):
 def episodi_titolo(t, dati, utili, oggi):
     cr, out = t in E_CRYPTO, []
     g = dati[t, "1d"].loc[INIZIO.get(t):]
-    u = None if cr else utili.get(t)
+    u = utili.get(t) if CLASSE[t] == "azioni" else None
     for tf, regole in (M.REGOLE_CRYPTO if cr else M.REGOLE_AZIONI).items():
         d = dati[t, tf].loc[INIZIO.get(t) if tf == "1d" else None:]
         r = riferimento(t)
@@ -92,6 +93,10 @@ def episodi_titolo(t, dati, utili, oggi):
         ctx = M.Contesto(g, rif, u)
         C, n = d.Close.to_numpy(float), len(d)
         taglio, w = int(n * .7), pesi(d.index, oggi)
+        su = []      # quota pesata di rialzi a ogni scadenza, partendo da una barra qualunque
+        for _, h in SCADENZE[tf, cr]:
+            z = C[h:] > C[:n - h]
+            su.append((h, z, float(np.average(z, weights=w[:n - h]))))
         for cod, _, W, H, _, soglie in regole:
             mx, rr = M.base(C, H)
             wb = w[:n - H]
@@ -103,21 +108,43 @@ def episodi_titolo(t, dati, utili, oggi):
                 for e in M.eventi(d, W, X, H):
                     parte = "prima" if e["i"] + H < taglio else "dopo" if e["i"] >= taglio else "bordo"
                     q = parte == "dopo"
-                    e.update(t=t, cr=cr, tf=tf, regola=cod, X=X, H=H, parte=parte, w=float(w[e["i"]]),
+                    e.update(t=t, cr=cr, cl=CLASSE[t], tf=tf, regola=cod, X=X, H=H, parte=parte, w=float(w[e["i"]]),
                              n50=f50[q](e["g50"]), nrit=med[q], npos=pos[q],
                              **ctx.valuta(e["inizio"], e["scatto"], e["calo"], tf == "1h"))
-                    e["panico"] = M.panico(e, cr)
+                    for j, (h, z, m) in enumerate(su):
+                        e[f"su{j}"], e[f"nsu{j}"] = (float(z[e["i"]]) if e["i"] < n - h else None), m
+                    e["panico"] = M.panico(e, CLASSE[t])
                     out.append(e)
     return out
 
 
 def episodi(dati, utili, oggi):
     e = pd.DataFrame([x for t, *_ in TUTTI for x in episodi_titolo(t, dati, utili, oggi)])
-    e["rit"] = e.rit.astype(float)
+    for c in ["rit"] + [f"su{j}" for j in range(4)]:
+        e[c] = e[c].astype(float)
     return e
 
 
 # ---------------------------------------------------------------- modello
+# sulle crypto i cali piu' piccoli di cosi' sono rumore quotidiano
+MINCRYPTO = {"1ora": 3, "5ore": 5, "1g": 5, "5g": 5, "1m": 5, "3m": 5}
+# "Dopo quanto e' piu' in alto di adesso?": barre per ogni scadenza
+SCADENZE = {("1h", False): (("1 ora", 1), ("1 giorno", 7), ("1 settimana", 35), ("1 mese", 147)),
+            ("1h", True): (("1 ora", 1), ("1 giorno", 24), ("1 settimana", 168), ("1 mese", 720)),
+            ("1d", False): (("1 giorno", 1), ("1 settimana", 5), ("1 mese", 21), ("3 mesi", 63)),
+            ("1d", True): (("1 giorno", 1), ("1 settimana", 7), ("1 mese", 30), ("3 mesi", 90))}
+
+
+def salite(k):
+    """[scadenza, quota di volte piu' in alto che allo scatto, stessa quota in un momento qualunque]"""
+    out = []
+    for j, (nome, _) in enumerate(SCADENZE[k.tf.iloc[0], bool(k.cr.iloc[0])]):
+        q = k[k[f"su{j}"].notna()]
+        if len(q):
+            out.append([nome, round(mw(q, f"su{j}"), 3), round(mw(q, f"nsu{j}"), 3)])
+    return out
+
+
 TAPPE = {False: (1, 2, 4, 7, 14, 21, 35), True: (1, 3, 6, 12, 24, 48, 72, 120)}     # ore dopo lo scatto
 
 
@@ -151,7 +178,8 @@ def modello(e, oggi, solo_prima=False):
     e["ec"] = e.rit - e.nrit
     gruppi, regole = [], []
     pul = lambda d: {k: (None if isinstance(v, float) and not np.isfinite(v) else round(v, 4) if isinstance(v, float) else v) for k, v in d.items()}
-    for (cr, cod, X), g in e.groupby(["cr", "regola", "X"]):
+    for (cl, cod, X), g in e.groupby(["cl", "regola", "X"]):
+        cr = cl == "crypto"
         a, b = g[g.parte == "prima"], g[g.parte == "dopo"]
         R = lambda k: (mw(k, "r50") - mw(k, "n50")) * 100
         ok = len(a) >= 30 and R(a) >= 5 and mw(a, "ec") > 0
@@ -160,7 +188,7 @@ def modello(e, oggi, solo_prima=False):
         base = a if solo_prima else g
         if not len(base):
             continue
-        gruppi.append(pul(dict(cr=bool(cr), regola=cod, X=int(X), n=len(base), r50=mw(base, "r50"), n50=mw(base, "n50"), r100=mw(base, "r100"), ok=bool(ok))))
+        gruppi.append(pul(dict(cl=cl, regola=cod, X=int(X), n=len(base), r50=mw(base, "r50"), n50=mw(base, "n50"), r100=mw(base, "r100"), ok=bool(ok))))
         for t, k in base.groupby("t"):
             nw = k.w.sum()
             p = (mw(k, "r50") * nw + PRUDENZA * mw(base, "r50")) / (nw + PRUDENZA)
@@ -169,10 +197,11 @@ def modello(e, oggi, solo_prima=False):
             regole.append(pul(dict(t=t, regola=cod, X=int(X), n=len(k), ok50=int(k.r50.sum()), ok100=int(k.r100.sum()),
                 n15=len(rec), ok50_15=int(rec.r50.sum()), ok100_15=int(rec.r100.sum()), p50=float(p), norm50=n50,
                 barre50=float(k.b50.astype(float).median()), peggio_med=float(k.peggio.median()), peggio=float(k.peggio.min()),
-                attiva=bool(ok and p >= MINP and p - n50 >= MINEXTRA and len(rec) >= 5 and mw(k, "r50") > n50 and not (cr and X < 5)))))
+                attiva=bool(ok and p >= MINP and p - n50 >= MINEXTRA and len(rec) >= 5 and mw(k, "r50") > n50 and not (cr and X < MINCRYPTO[cod])), ok=bool(ok),
+                salite=salite(k))))
             if k.tf.iloc[0] == "1h":
                 regole[-1].update(ora_per_ora(k, bool(cr)))
-    return dict(creato=oggi.strftime("%Y-%m-%dT%H:%MZ"), gruppi=gruppi, regole=regole)
+    return dict(v=VERSIONE, creato=oggi.strftime("%Y-%m-%dT%H:%MZ"), gruppi=gruppi, regole=regole)
 
 
 # ---------------------------------------------------------------- aggiornamento continuo

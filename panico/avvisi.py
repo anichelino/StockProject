@@ -12,15 +12,22 @@ import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
 import motore as M
-from titoli import AZIONI, CATEGORIA, E_CRYPTO, NOME, TUTTI, riferimento
+from titoli import AZIONI, CATEGORIA, CLASSE, E_CRYPTO, MATERIE, NOME, TUTTI, riferimento
 
 QUI = pathlib.Path(__file__).parent
 ARCHIVIO = pathlib.Path(os.getenv("PANICO_ARCHIVIO", "archivio"))
 STATO = ARCHIVIO / "stato.json"
 _m = ARCHIVIO / "modello.json"
-MODELLO = json.loads((_m if _m.exists() else QUI / "modello.json").read_text())
+MODELLO = json.loads(_m.read_text()) if _m.exists() else {}
+if MODELLO.get("v") != I.VERSIONE:
+    MODELLO = json.loads((QUI / "modello.json").read_text())
+    _aggiornato = False
+else:
+    _aggiornato = True
 # Risultato della prova anno per anno 2014-2026 (cammina.py): quanti avvisi hanno poi recuperato meta' del calo
-PROVA = {False: (67, 59, "nel crollo del 2020 solo 29"), True: (70, 54, "nel 2022 solo 47")}
+PROVA = {"azioni": "avvisi cosi' sono riusciti 68 volte su 100 (momento qualunque 61); nel crollo del 2020 solo 32.",
+         "crypto": "avvisi cosi' sono riusciti 63 volte su 100 (momento qualunque 46).",
+         "materie": "avvisi cosi' sono riusciti 73 volte su 100, ma un momento qualunque 70: il vantaggio e' minimo."}
 ATTIVE = {(r["t"], r["regola"], r["X"]): r for r in MODELLO["regole"] if r["attiva"]}
 COL = ["Open", "High", "Low", "Close", "Volume"]
 NY, ROMA = "America/New_York", "Europe/Rome"
@@ -42,7 +49,7 @@ def chiusura(ts, tf, crypto):
 def scarica(ora):
     """{(ticker, passo): tabella} con le sole barre gia' chiuse."""
     out = {}
-    az = [t for t, *_ in AZIONI] + ["SPY"]
+    az = [t for t, *_ in AZIONI + MATERIE] + ["SPY"]
     for tf, per, tick in (("1d", "2y", az + ["^GSPC"] + sorted(E_CRYPTO)), ("1h", "60d", az)):
         df = yf.download(tick, period=per, interval=tf, group_by="ticker", auto_adjust=False, progress=False, threads=True)
         for t in tick:
@@ -108,12 +115,12 @@ def controlla(dati, ora, utili=date_utili):
         if not migliori:
             continue
         rif = riferimento(t)
-        u = None if cr else utili(t)
+        u = utili(t) if CLASSE[t] == "azioni" else None
         buoni = []
         for e in migliori:
             r = dati.get((rif, e["tf"]))
             f = M.Contesto(dati[t, "1d"], None if r is None else r.Close, u).valuta(e["inizio"], e["scatto"], e["calo"], e["tf"] == "1h")
-            if M.panico(f, cr):
+            if M.panico(f, CLASSE[t]):
                 buoni.append(dict(e, f=f))
         if buoni:
             trovati.append(max(buoni, key=lambda e: e["m"]["p50"] - e["m"]["norm50"]))
@@ -137,7 +144,9 @@ def testo(e):
     q = lambda ts: chiusura(ts, e["tf"], cr).tz_convert(ROMA).strftime("%d/%m %H:%M")
     meta = (e["p_scatto"] + e["p_inizio"]) / 2
     if cr:
-        perche = "Crollo rapido, di quelli che in passato sono spesso rimbalzati."
+        perche = "La maggior parte delle volte, dopo un crollo cosi', si e' ripreso almeno per meta'."
+    elif CLASSE[e["t"]] == "materie":
+        perche = f"Fondo {e['t']}, che segue il prezzo. La maggior parte delle volte si e' ripreso almeno per meta'."
     else:
         perche = "Scende anche il mercato" + (" e non ci sono trimestrali di mezzo: sembra panico generale."
                  if e["f"]["senza_utili"] else ", ma non sono riuscito a controllare se c'e' una trimestrale: verificalo.")
@@ -151,15 +160,13 @@ def testo(e):
     righe += [f"- stima {m['p50'] * 100:.0f}%, contro {m['norm50'] * 100:.0f}% in un momento qualunque",
               f"- tempo tipico per meta' recupero: {durata(m['barre50'], e['tf'], cr)}"]
     if m.get("curva"):
-        righe.append("- ora per ora: " + ", ".join(f"dopo {h}h {p * 100:.0f}%" for h, p in m["curva"] if h <= 24))
-        f = I.fascia(e["scatto"], cr)
-        ok, n = m["ore"].get(f, (0, 0))
-        if n >= 5:
-            righe.append(f"- cali scattati verso le {f}: {ok} su {n}")
-    x, y, z = PROVA[cr]
+        righe.append("- meta' recuperata: " + ", ".join(f"dopo {h}h {p * 100:.0f}%" for h, p in m["curva"] if h <= 24))
+    if m.get("salite"):
+        righe += ["", "Quante volte il prezzo era piu' in alto di adesso (tra parentesi, di solito):"]
+        righe += [f"- dopo {n}: {p * 100:.0f}% ({q * 100:.0f}%)" for n, p, q in m["salite"]] + [""]
     righe += [f"- prima di risalire e' sceso ancora del {abs(m['peggio_med']):.1f}% (tipico), {abs(m['peggio']):.0f}% nel caso peggiore",
               f"Meta' recupero = {soldi(meta)}", "",
-              f"Attenzione: nelle prove anno per anno avvisi cosi' sono riusciti {x} volte su 100 (momento qualunque {y}); {z}.",
+              "Attenzione: nelle prove anno per anno " + PROVA[CLASSE[e["t"]]],
               "Statistica sul passato, non un consiglio di acquisto."]
     return "\n".join(righe)
 
@@ -177,8 +184,8 @@ def invia(txt):
 
 
 def saluto():
-    invia(f"✅ Avvisi 'panico' collegati: seguo {len(TUTTI)} titoli ({len(AZIONI)} azioni e {len(E_CRYPTO)} crypto) e imparo dai prezzi nuovi a ogni ora.\n"
-          "Scrivo solo quando un calo somiglia a quelli che in passato sono rientrati spesso: in media circa 2 volte a settimana.")
+    invia(f"✅ Avvisi 'panico' collegati: seguo {len(TUTTI)} titoli ({len(AZIONI)} azioni, {len(E_CRYPTO)} crypto e {len(MATERIE)} materie prime) e imparo dai prezzi nuovi a ogni ora.\n"
+          "Scrivo solo quando un calo somiglia a quelli che in passato sono rientrati spesso: controllo ogni 15 minuti, in media circa 4 avvisi a settimana.")
 
 
 def main(modo):
@@ -220,7 +227,7 @@ def impara(dati, ora):
     if not any(ARCHIVIO.glob("*_1h.csv.gz")):
         print("Archivio assente: niente apprendimento in questo giro.")
         return
-    if MODELLO["creato"][:13] == ora.strftime("%Y-%m-%dT%H") and _m.exists():
+    if MODELLO["creato"][:13] == ora.strftime("%Y-%m-%dT%H") and _aggiornato:
         print("Ora gia' imparata.")
         return
     u = {}

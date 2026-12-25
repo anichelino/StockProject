@@ -88,14 +88,14 @@ class Contesto:
         return dict(trend=trend, mercato=mercato, senza_utili=senza_utili, volume=volume)
 
 
-def panico(f, crypto):
+def panico(f, classe):
     """Calo 'da panico' (non giustificato da una notizia propria del titolo).
 
     Azioni: scende anche il mercato E nessuna trimestrale di mezzo. E' la combinazione risultata migliore
     sul primo 70% dello storico e confermata sull'ultimo 30%; la tendenza a 200 giorni invece non aiutava.
-    Crypto: nessun filtro migliorava i risultati, quindi conta solo la velocita' del crollo.
+    Crypto e materie prime: nessun filtro, conta solo la velocita' del crollo.
     """
-    return True if crypto else f["mercato"] is True and f["senza_utili"] is not False
+    return True if classe != "azioni" else f["mercato"] is True and f["senza_utili"] is not False
 
 
 def eventi(df, W, X, H, tz=None):

@@ -38,13 +38,16 @@ jobs:
           path: archivio
           key: panico-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: panico-
-      - name: Se la cache manca, riparte dalla copia nel ramo panico-dati
+      - name: Se manca lo storico di qualche titolo, lo prende dal ramo panico-dati
         run: |
-          if ! ls archivio/*_1h.csv.gz >/dev/null 2>&1; then
-            git fetch -q --depth 1 origin panico-dati
-            mkdir -p archivio
-            git archive FETCH_HEAD | tar -x -C archivio
-          fi
+          mkdir -p archivio
+          for t in $(python -c "import sys; sys.path.insert(0, 'panico'); from titoli import TUTTI; print(*[t for t, *_ in TUTTI])"); do
+            if [ ! -f "archivio/${t}_1h.csv.gz" ] || [ ! -f "archivio/${t}_1d.csv.gz" ]; then
+              git fetch -q --depth 1 origin panico-dati
+              git archive FETCH_HEAD | tar -x --skip-old-files -C archivio
+              break
+            fi
+          done
 
       - name: Controlla i cali e impara
         id: giro
