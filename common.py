@@ -22,8 +22,8 @@ def get_supabase():
     return create_client(url, key)
 
 
-def send_telegram(text):
-    if not config.TELEGRAM_ATTIVO:
+def send_telegram(text, sempre=False):
+    if not (sempre or config.TELEGRAM_ATTIVO):
         print("Telegram spento in config.py: messaggio non inviato.")
         return
     token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()

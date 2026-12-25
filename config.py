@@ -24,13 +24,19 @@ STOCKS = list(dict.fromkeys([
 ]))
 assert all(len(t) <= 12 for t in STOCKS), "Ticker sospetto: manca una virgola nella lista?"
 
-# Messaggi Telegram di questo programma: spenti dal 25/12/2026, li sostituisce "Avvisi panico" (cartella panico/, ramo main).
-# Prezzi e statistiche continuano a essere salvati. Per riaccenderli: True.
+# Messaggi delle vecchie regole e riepilogo: spenti dal 25/12/2026, li sostituisce "Avvisi panico" (cartella panico/, ramo main).
+# Gli avvisi di calo/rialzo sulle 3 ore qui sotto restano accesi. Per riaccendere anche gli altri: True.
 TELEGRAM_ATTIVO = False
 
-# ---- Avvisi su cali / rialzi (come prima) ----
-ALERT_THRESHOLD = 5     # % di calo dal massimo della finestra
-RISE_THRESHOLD = 6      # % di rialzo dal minimo della finestra
+# ---- Avvisi su cali / rialzi nelle ultime 3 ore ----
+# Soglie alzate con i dati a 15 minuti da settembre a dicembre 2026: 6% e 7% per tutti, di piu' per i titoli
+# che altrimenti farebbero scattare piu' di un avviso al mese.
+ALERT_THRESHOLD = 6     # % di calo dal massimo della finestra
+RISE_THRESHOLD = 7      # % di rialzo dal minimo della finestra
+ALERT_PER_TITOLO = {'NVDA': 6.5, 'BRK-B': 7.0, 'UNH': 7.0, 'PLTR': 6.5, 'COIN': 8.0, 'MRNA': 11.0, 'ADA-USD': 7.0}
+RISE_PER_TITOLO = {'BRK-B': 7.5, 'COIN': 9.0, 'MRNA': 11.5}
+RIPETI_ORE = 3          # stessa mossa: nuovo messaggio solo dopo tante ore...
+RIPETI_SE = 1.3         # ...oppure se e' cresciuta di almeno il 30%
 LOOKBACK_HOURS = 3      # finestra su cui si cercano massimo e minimo
 RETENTION_DAYS = 30     # giorni di prezzi tenuti in stock_prices
 CHUNK_SIZE = 50         # ticker scaricati per ogni richiesta a Yahoo

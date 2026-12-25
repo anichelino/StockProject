@@ -15,6 +15,7 @@ Ad ogni giro:
 import time
 import traceback
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import yfinance as yf
@@ -94,6 +95,37 @@ def fetch_recent_records(since_iso):
     return rows
 
 
+# Cosa e' successo dopo mosse simili (almeno 6% in giu' o 7% in su in 3 ore), prezzi a 1 ora di Yahoo e Binance:
+# quota di volte in cui il prezzo era piu' in alto dopo 1 ora, 1 giorno, 1 settimana.
+ESITI = {
+    ("crypto", "giu"): "In passato (1361 casi su 5 crypto) era piu' in alto dopo 1 ora il 64% delle volte, dopo 1 giorno il 63%, dopo 1 settimana il 61%. Di solito circa 51%.",
+    ("crypto", "su"): "In passato (1060 casi su 5 crypto) era piu' in alto dopo 1 ora il 47% delle volte, dopo 1 giorno il 55%, dopo 1 settimana il 58%. Di solito circa 51%.",
+    ("azioni", "giu"): "In passato (86 casi su 16 azioni USA) era piu' in alto dopo 1 giorno il 52% delle volte, dopo 1 settimana il 56%: quasi come al solito.",
+    ("azioni", "su"): "In passato (solo 49 casi su 16 azioni USA) era piu' in alto dopo 1 giorno il 37% delle volte: spesso ha restituito parte del rialzo.",
+}
+
+
+def gia_avvisato(old, campo, valore, soglia):
+    """Vero se questa mossa e' gia' stata segnalata da poco e non e' cresciuta abbastanza."""
+    if old is None or not old.get(campo) or old[campo] < soglia:
+        return False
+    quando = datetime.fromisoformat(old["calculated_at"].replace("Z", "+00:00"))
+    if quando.tzinfo is None:
+        quando = quando.replace(tzinfo=timezone.utc)
+    recente = datetime.now(timezone.utc) - quando < timedelta(hours=config.RIPETI_ORE)
+    return recente and valore < old[campo] * config.RIPETI_SE
+
+
+def messaggio_mossa(ticker, verso, pct, da, a, quando_da, quando_a):
+    it = [datetime.fromisoformat(x.replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/Rome")) for x in (quando_da, quando_a)]
+    luna = "\U0001F319 " if it[1].hour >= 22 or it[1].hour < 8 else ""
+    testa = f"\U0001F53B CALO - {ticker}" if verso == "giu" else f"\U0001F7E2 RIALZO - {ticker}"
+    futuro = ticker.endswith("=F") or ticker in ("GLD", "SLV", "USO", "UNG", "DBC")
+    esito = "" if futuro else "\n\n" + ESITI["crypto" if ticker.endswith("-USD") else "azioni", verso]
+    return (f"{luna}{testa}\n{'-' if verso == 'giu' else '+'}{pct:.1f}% nelle ultime {config.LOOKBACK_HOURS} ore: da {da:g} a {a:g}\n"
+            f"Dalle {it[0]:%H:%M} alle {it[1]:%H:%M} del {it[1]:%d/%m} (ora italiana){esito}")
+
+
 def check_dropdowns(current_prices, by_ticker):
     """Cali dal massimo della finestra."""
     existing = {}
@@ -126,28 +158,23 @@ def check_dropdowns(current_prices, by_ticker):
         }
 
         old = existing.get(ticker)
+        soglia = config.ALERT_PER_TITOLO.get(ticker, config.ALERT_THRESHOLD)
+        if gia_avvisato(old, "dropdown", dropdown, soglia):
+            continue
         if old is None:
             supabase.table("dropdowns").insert(payload).execute()
             print(f"{ticker}: nuovo record dropdown {dropdown:.2f}%")
             updated = True
-        elif dropdown > old["dropdown"] or dropdown >= config.ALERT_THRESHOLD:
+        elif dropdown > old["dropdown"] or dropdown >= soglia:
             supabase.table("dropdowns").update(payload).eq("id", old["id"]).execute()
             print(f"{ticker}: record dropdown aggiornato a {dropdown:.2f}%")
             updated = True
         else:
             updated = False
 
-        if updated and dropdown >= config.ALERT_THRESHOLD:
-            send_telegram(
-                f"\U0001F53B CALO - {ticker}\n"
-                f"Prezzo iniziale: {initial_price}\n"
-                f"Prezzo attuale: {final_price}\n"
-                f"Massimo ({config.LOOKBACK_HOURS}h): {max_price}\n"
-                f"Minimo: {min_price}\n"
-                f"Calo dal massimo: {dropdown:.2f}%\n"
-                f"Da: {timestamps[0]}\n"
-                f"A: {timestamps[-1]}"
-            )
+        if updated and dropdown >= soglia:
+            quando = timestamps[len(prices) - 1 - prices[::-1].index(max_price)]      # l'ultima volta che ha toccato l'estremo
+            send_telegram(messaggio_mossa(ticker, "giu", dropdown, max_price, final_price, quando, timestamps[-1]), sempre=True)
 
 
 def check_rises(current_prices, by_ticker):
@@ -182,28 +209,23 @@ def check_rises(current_prices, by_ticker):
         }
 
         old = existing.get(ticker)
+        soglia = config.RISE_PER_TITOLO.get(ticker, config.RISE_THRESHOLD)
+        if gia_avvisato(old, "rise", rise, soglia):
+            continue
         if old is None:
             supabase.table("risings").insert(payload).execute()
             print(f"{ticker}: nuovo record rise {rise:.2f}%")
             updated = True
-        elif rise > old["rise"] or rise >= config.RISE_THRESHOLD:
+        elif rise > old["rise"] or rise >= soglia:
             supabase.table("risings").update(payload).eq("id", old["id"]).execute()
             print(f"{ticker}: record rise aggiornato a {rise:.2f}%")
             updated = True
         else:
             updated = False
 
-        if updated and rise >= config.RISE_THRESHOLD:
-            send_telegram(
-                f"\U0001F7E2 RIALZO - {ticker}\n"
-                f"Prezzo iniziale: {initial_price}\n"
-                f"Prezzo attuale: {final_price}\n"
-                f"Minimo ({config.LOOKBACK_HOURS}h): {min_price}\n"
-                f"Massimo: {max_price}\n"
-                f"Rialzo dal minimo: {rise:.2f}%\n"
-                f"Da: {timestamps[0]}\n"
-                f"A: {timestamps[-1]}"
-            )
+        if updated and rise >= soglia:
+            quando = timestamps[len(prices) - 1 - prices[::-1].index(min_price)]      # l'ultima volta che ha toccato l'estremo
+            send_telegram(messaggio_mossa(ticker, "su", rise, min_price, final_price, quando, timestamps[-1]), sempre=True)
 
 
 def hours(bars):
