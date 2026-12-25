@@ -24,6 +24,10 @@ STOCKS = list(dict.fromkeys([
 ]))
 assert all(len(t) <= 12 for t in STOCKS), "Ticker sospetto: manca una virgola nella lista?"
 
+# Messaggi Telegram di questo programma: spenti dal 25/12/2026, li sostituisce "Avvisi panico" (cartella panico/, ramo main).
+# Prezzi e statistiche continuano a essere salvati. Per riaccenderli: True.
+TELEGRAM_ATTIVO = False
+
 # ---- Avvisi su cali / rialzi (come prima) ----
 ALERT_THRESHOLD = 5     # % di calo dal massimo della finestra
 RISE_THRESHOLD = 6      # % di rialzo dal minimo della finestra

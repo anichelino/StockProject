@@ -3,6 +3,8 @@ import sys
 
 import requests
 
+import config
+
 
 def get_supabase():
     """Crea il client Supabase leggendo i secrets (con controlli chiari)."""
@@ -21,6 +23,9 @@ def get_supabase():
 
 
 def send_telegram(text):
+    if not config.TELEGRAM_ATTIVO:
+        print("Telegram spento in config.py: messaggio non inviato.")
+        return
     token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     chat_id = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
     if not (token and chat_id):
