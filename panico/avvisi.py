@@ -216,6 +216,8 @@ def notte(dati, aperture, ora, stato, utili=date_utili):
             ieri = d[d.index < ny.tz_localize(None).normalize()]
             a, b, giorno_ = float(ieri.Close.iloc[-1]), aperture[t], ny.date()
         k = f"notte|{t}|{giorno_}"
+        if cl != "crypto" and f"rimb|{t}|{ieri.index[-1].date()}|5" in stato:      # gia' segnalata nella notte
+            continue
         salto = (b / a - 1) * 100
         if k in stato or abs(salto) < 5:
             continue
@@ -246,6 +248,89 @@ def testo_notte(n):
         righe.append(f"Su {m['n']} notti simili il prezzo era piu' in alto (tra parentesi, di solito):")
         righe += [f"- {s}: {p * 100:.0f}% ({q * 100:.0f}%)" for s, p, q in m["esiti"]]
     return "\n".join(righe + ["", "Statistica sul passato, non un consiglio di acquisto."])
+
+
+RIMB = json.loads((QUI / "rimbalzo.json").read_text())      # numeri calcolati da rimbalzo2.py: non si aggiornano da soli
+NOMI_USA = {"TSLA": "Tesla", "BRK-B": "Berkshire Hathaway", "LLY": "Eli Lilly", "UNH": "UnitedHealth", "NFLX": "Netflix", "LMT": "Lockheed Martin",
+            "UPS": "UPS", "VZ": "Verizon", "NEE": "NextEra Energy", "UBER": "Uber", "PLTR": "Palantir", "COIN": "Coinbase", "MRNA": "Moderna",
+            "SAP": "SAP", "HSBC": "HSBC", "RHHBY": "Roche"}
+GIU, SU, SOTTO = 3, (5, 3), 20      # giornata almeno -3%, poi notte almeno +3% (o +5%), almeno 20% sotto il massimo di 52 settimane
+
+
+def seduta_finita(ora):
+    """Giorno dell'ultima seduta se la borsa di New York e' negli scambi serali (16-20) o mattutini (4-9:30), altrimenti None."""
+    ny = ora.tz_convert(NY)
+    h = ny.hour + ny.minute / 60
+    if ny.weekday() > 4 or not (16 <= h < 20.5 or 4 <= h < 9.5):
+        return None
+    return ny.tz_localize(None).normalize() if h >= 16 else "prima"
+
+
+def scarica_notte(ora):
+    if seduta_finita(ora) is None:
+        return None
+    tick = RIMB["azioni"]
+    f = lambda **k: yf.download(tick, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k)
+    g, m = f(period="2y", interval="1d"), f(period="5d", interval="15m", prepost=True)
+    out = {}
+    for t in tick:
+        try:
+            out[t] = (g[t][["Open", "Close"]].dropna(), m[t].Close.dropna())
+        except KeyError:
+            print(f"nessun dato notturno per {t}")
+    return out
+
+
+def rimbalzi(dn, ora, stato, utili=date_utili):
+    """Azioni con una brutta giornata, gia' lontane dal massimo, che risalgono forte a borsa chiusa."""
+    out, sed = [], seduta_finita(ora)
+    oggi = ora.tz_convert(NY).tz_localize(None).normalize()
+    for t, (d, m) in (dn or {}).items():
+        if sed is None:
+            break
+        d = d[d.index < oggi] if isinstance(sed, str) else d[d.index <= sed]
+        if len(d) < 120 or (not isinstance(sed, str) and d.index[-1] != sed) or oggi - d.index[-1] > pd.Timedelta(days=5):
+            continue
+        g, c = d.index[-1], float(d.Close.iloc[-1])
+        fine = (g + pd.Timedelta(hours=16)).tz_localize(NY)
+        m = m[(m.index >= fine) & (m.index <= ora)]
+        # due barre di fila: a borsa chiusa un singolo prezzo puo' essere sbagliato
+        if len(m) < 2 or ora - m.index[-1] > pd.Timedelta(minutes=50):
+            continue
+        giornata = min(c / float(d.Open.iloc[-1]), c / float(d.Close.iloc[-2])) * 100 - 100
+        massimo = float(d.Close.tail(252).max())
+        sotto, p = (c / massimo - 1) * 100, float(m.iloc[-1])
+        su = (float(m.iloc[-2:].min()) / c - 1) * 100
+        if giornata > -GIU or sotto > -SOTTO or su < min(SU) or su > 60:
+            continue
+        fascia = next(x for x in SU if su >= x)
+        k = f"rimb|{t}|{g.date()}|"
+        if any(k + str(x) in stato for x in SU if x >= fascia):
+            continue
+        u = utili(t)
+        mattina = g + pd.offsets.BDay(1)
+        out.append(dict(t=t, k=k + str(fascia), giorno=g, giornata=giornata, sotto=sotto, chiusura=c, prezzo=p, su=(p / c - 1) * 100,
+                        fascia=str(fascia), quando=m.index[-1] + pd.Timedelta(minutes=15),
+                        utili=None if u is None else I.con_utili(mattina, {M.giorno(x) for x in u})))
+    return out
+
+
+def testo_rimbalzi(n):
+    righe = ["\U0001F319 RISALITA NOTTURNA dopo una brutta giornata"]
+    for f in sorted({x["fascia"] for x in n}, reverse=True):
+        for x in [x for x in n if x["fascia"] == f]:
+            righe += ["", f"{NOME.get(x['t']) or NOMI_USA.get(x['t'], x['t'])}: {x['su']:+.1f}% a borsa chiusa, da {soldi(x['chiusura'])} a {soldi(x['prezzo'])}",
+                      f"Giornata del {x['giorno']:%d/%m}: {x['giornata']:.1f}%. Alla chiusura era {-x['sotto']:.0f}% sotto il massimo dell'ultimo anno.",
+                      f"Prezzo delle {min(x['quando'], pd.Timestamp.now('UTC')).tz_convert(ROMA):%H:%M} italiane."]
+            if x["utili"]:
+                righe.append("ATTENZIONE: c'e' di mezzo la trimestrale, la reazione puo' ancora girarsi.")
+            elif x["utili"] is None:
+                righe.append("Non sono riuscito a controllare la trimestrale: verificala.")
+        s = RIMB["fasce"][f]
+        righe += ["", f"Su {s['n']} casi simili ({'almeno +5%' if f == '5' else 'fra +3% e +5%'} all'apertura) il prezzo era poi piu' in alto (tra parentesi, di solito):"]
+        righe += [f"- {a}: {p * 100:.0f}% ({q * 100:.0f}%)" for a, p, q in s["esiti"]]
+        righe.append("Il vantaggio della sera stessa c'e' solo dal 2017 in poi: non e' sicuro." if f == "5" else "Quasi come al solito: da sola, questa risalita dice poco.")
+    return "\n".join(righe + ["", "A borsa chiusa gli scambi sono pochi: all'apertura il prezzo puo' essere diverso.", "Statistica sul passato, non un consiglio di acquisto."])
 
 
 def invia(txt):
@@ -300,6 +385,21 @@ def main(modo):
         else:
             invia(txt)
             print("inviata la notte:", [x["t"] for x in n])
+            for x in n:
+                stato[x["k"]] = ora.isoformat()
+            STATO.write_text(json.dumps(stato))
+    try:
+        n = rimbalzi(scarica_notte(ora), ora, stato)
+    except Exception as x:      # non deve fermare il resto
+        print(f"risalite notturne non controllate: {type(x).__name__}: {x}")
+        n = []
+    if n:
+        txt = testo_rimbalzi(n)
+        if modo == "secco":
+            print(txt)
+        else:
+            invia(txt)
+            print("inviate le risalite notturne:", [x["t"] for x in n])
             for x in n:
                 stato[x["k"]] = ora.isoformat()
             STATO.write_text(json.dumps(stato))
