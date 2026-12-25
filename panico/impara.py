@@ -7,9 +7,10 @@ import json, pathlib
 import numpy as np
 import pandas as pd
 import motore as M
+from motore import giorno
 from titoli import CLASSE, E_CRYPTO, TUTTI, riferimento
 
-VERSIONE = 2                     # da alzare quando cambiano titoli o criteri: forza il ricalcolo
+VERSIONE = 3                     # da alzare quando cambiano titoli o criteri: forza il ricalcolo
 ANNI, PESO_VECCHIO = 15, 0.25
 PRUDENZA = 10                     # casi "medi di gruppo" aggiunti a ogni titolo: pochi casi = stima piu' cauta
 MINP, MINEXTRA = 0.60, 0.05       # probabilita' minima e vantaggio minimo per mandare un avviso
@@ -204,6 +205,66 @@ def modello(e, oggi, solo_prima=False):
     return dict(v=VERSIONE, creato=oggi.strftime("%Y-%m-%dT%H:%MZ"), gruppi=gruppi, regole=regole)
 
 
+# ---------------------------------------------------------------- notte
+# Azioni e materie prime: salto fra la chiusura (22:00) e l'apertura dopo (15:30). Crypto: dalle 22:00 alle 8:00 italiane.
+# (codice, classe, segno, soglia %, trimestrale di mezzo: True/False/None = non conta). Vince la prima che combacia.
+NOTTE = [("crypto_su", "crypto", 1, 5, None), ("crypto_giu", "crypto", -1, 5, None),
+         ("azioni_giu_utili", "azioni", -1, 5, True), ("azioni_giu5", "azioni", -1, 5, False),
+         ("azioni_su_utili", "azioni", 1, 5, True), ("azioni_su", "azioni", 1, 5, False), ("materie_su", "materie", 1, 5, None)]
+
+
+def con_utili(giorno, date):
+    """La trimestrale e' uscita quel giorno o la sera prima (venerdi' se e' lunedi')?"""
+    g = pd.Timestamp(giorno).normalize()
+    prima = [g, g - pd.Timedelta(days=1)] + ([g - pd.Timedelta(days=3)] if g.weekday() == 0 else [])
+    return any(x in date for x in prima)
+
+
+def regola_notte(classe, salto, utili):
+    for cod, cl, segno, soglia, u in NOTTE:
+        if cl == classe and salto * segno >= soglia and (u is None or u == bool(utili)):
+            return cod
+    return None
+
+
+def notti(t, dati, utili, oggi):
+    """Una riga per notte: variazione e dov'era il prezzo la sera, dopo una settimana e dopo un mese."""
+    cl = CLASSE[t]
+    if cl == "crypto":
+        c = dati[t, "1h"].Close.copy()
+        c.index = (c.index + pd.Timedelta(hours=1)).tz_convert("Europe/Rome")
+        c = c[~c.index.duplicated()]
+        m = c[c.index.hour == 8]
+        sera = pd.DatetimeIndex([(z.tz_localize(None).normalize() - pd.Timedelta(hours=2)).tz_localize("Europe/Rome") for z in m.index])
+        x = pd.DataFrame(dict(g=(m.to_numpy() / c.reindex(sera).to_numpy() - 1) * 100), index=m.index)
+        for k, h in (("sera", 14), ("sett", 168), ("mese", 720)):
+            x[k] = (c.reindex(m.index + pd.Timedelta(hours=h)).to_numpy() / m.to_numpy() - 1) * 100
+        x["utili"] = False
+        x.index = x.index.tz_localize(None).normalize()
+    else:
+        d = dati[t, "1d"].loc["1995":]
+        O, C, n = d.Open.to_numpy(float), d.Close.to_numpy(float), len(d)
+        x = pd.DataFrame(dict(g=np.r_[np.nan, O[1:] / C[:-1] - 1] * 100), index=d.index)
+        for k, h in (("sera", 0), ("sett", 4), ("mese", 20)):
+            x[k] = np.r_[C[h:] / O[:n - h] - 1, np.full(h, np.nan)] * 100
+        date = {giorno(u) for u in utili.get(t, [])} if cl == "azioni" else set()
+        x["utili"] = [con_utili(a, date) for a in x.index]
+    x["w"] = pesi(x.index, oggi.tz_localize(None) if x.index.tz is None and oggi.tz is None else oggi)
+    x["t"], x["cl"] = t, cl
+    x["regola"] = [regola_notte(cl, g, u) if np.isfinite(g) else None for g, u in zip(x.g, x.utili)]
+    return x
+
+
+def modello_notte(dati, utili, oggi):
+    r = pd.concat([notti(t, dati, utili, oggi) for t, *_ in TUTTI])
+    out = {}
+    for cod, cl, *_ in NOTTE:
+        b, z = r[r.cl == cl], r[r.regola == cod]
+        q = lambda d, k: round(float(np.average(d[k].dropna() > 0, weights=d.w[d[k].notna()])), 3)
+        out[cod] = dict(n=len(z), esiti=[[s, q(z, k), q(b, k)] for s, k in (("la sera stessa", "sera"), ("dopo 1 settimana", "sett"), ("dopo 1 mese", "mese"))])
+    return out
+
+
 # ---------------------------------------------------------------- aggiornamento continuo
 def aggiorna(cart, nuovi, nuove_date, ora):
     """Unisce le barre nuove all'archivio e ricalcola il modello. Ritorna il modello nuovo."""
@@ -218,6 +279,7 @@ def aggiorna(cart, nuovi, nuove_date, ora):
         lim = ora - pd.Timedelta(days=7)
         utili[t] = sorted({x for x in utili.get(t, []) if x < lim} | {pd.Timestamp(x) for x in u})
     m = modello(episodi(dati, utili, ora), ora)
+    m["notte"] = modello_notte(dati, utili, ora)
     if sum(r["attiva"] for r in m["regole"]) < 15:
         raise ValueError("troppe poche regole attive: tengo il modello precedente")
     scrivi(cart, dati, utili)

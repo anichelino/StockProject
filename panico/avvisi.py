@@ -77,13 +77,21 @@ def scarica(ora):
         d = pd.DataFrame([x[:6] for x in r.json()], columns=["t"] + COL).astype(float)
         d.index = pd.to_datetime(d.pop("t"), unit="ms", utc=True)
         out[t, "1h"] = d
+    aperture = {}       # prima barra di oggi: serve per il salto della notte
+    oggi = ora.tz_convert(NY).normalize()
+    for t, *_ in AZIONI + MATERIE:
+        d = out.get((t, "1h"))
+        if d is not None:
+            d = d[d.index.tz_convert(NY) >= oggi + pd.Timedelta(hours=9, minutes=30)]
+            if len(d) and d.index[0].tz_convert(NY) < oggi + pd.Timedelta(hours=10):
+                aperture[t] = float(d.Open.iloc[0])
     chiuse = {}
     for (t, tf), d in out.items():      # solo le ultime barre possono essere ancora aperte
         while len(d) and chiusura(d.index[-1], tf, t in E_CRYPTO) > ora:
             d = d.iloc[:-1]
         if len(d):
             chiuse[t, tf] = d
-    return chiuse
+    return chiuse, aperture
 
 
 def date_utili(t):
@@ -171,6 +179,75 @@ def testo(e):
     return "\n".join(righe)
 
 
+CHIUSA = {
+    "crypto_su": "Di solito la salita e' continuata nella settimana dopo.",
+    "crypto_giu": "Nella settimana dopo e' risalita un po' piu' spesso del solito.",
+    "azioni_giu_utili": "ATTENZIONE: c'e' di mezzo la trimestrale. Non e' panico: in passato spesso ha continuato a scendere.",
+    "azioni_giu5": "Nessuna trimestrale: in passato nel mese dopo e' risalita piu' spesso del solito.",
+    "azioni_su_utili": "Salita dopo la trimestrale: negli anni recenti il vantaggio e' sparito.",
+    "azioni_su": "Salita senza trimestrale: vantaggio piccolo e poco sicuro.",
+    "materie_su": "ATTENZIONE: dopo salti cosi' le materie prime piu' spesso sono scese.",
+}
+
+
+def notte(dati, aperture, ora, stato, utili=date_utili):
+    """Forti rialzi e cali della notte. Crypto: alle 8 italiane. Azioni e materie prime: all'apertura di New York."""
+    out = []
+    rm = ora.tz_convert(ROMA)
+    otto = rm.normalize() + pd.Timedelta(hours=8)
+    ny = ora.tz_convert(NY)
+    for t, *_ in TUTTI:
+        cl = CLASSE[t]
+        if cl == "crypto":
+            d = dati.get((t, "1h"))
+            if d is None or not otto <= rm < otto + pd.Timedelta(hours=3):
+                continue
+            c = d.Close.copy()
+            c.index = c.index + pd.Timedelta(hours=1)
+            sera = (otto.tz_localize(None).normalize() - pd.Timedelta(hours=2)).tz_localize(ROMA)
+            if otto.tz_convert("UTC") not in c.index or sera.tz_convert("UTC") not in c.index:
+                continue
+            a, b, giorno_ = float(c.loc[sera.tz_convert("UTC")]), float(c.loc[otto.tz_convert("UTC")]), rm.date()
+        else:
+            d = dati.get((t, "1d"))
+            apre = ny.normalize() + pd.Timedelta(hours=9, minutes=30)
+            if d is None or t not in aperture or not apre <= ny < apre + pd.Timedelta(hours=3):
+                continue
+            ieri = d[d.index < ny.tz_localize(None).normalize()]
+            a, b, giorno_ = float(ieri.Close.iloc[-1]), aperture[t], ny.date()
+        k = f"notte|{t}|{giorno_}"
+        salto = (b / a - 1) * 100
+        if k in stato or abs(salto) < 5:
+            continue
+        if cl != "crypto" and abs(salto) > 40:
+            print(f"{t}: salto {salto:.0f}% sospetto (frazionamento?), non avviso")
+            continue
+        u = None
+        if cl == "azioni":
+            u = utili(t)
+            u = None if u is None else I.con_utili(giorno_, {M.giorno(x) for x in u})
+        r = I.regola_notte(cl, salto, u)
+        if r:
+            out.append(dict(t=t, k=k, salto=salto, da=a, a=b, regola=r, utili=u, cl=cl))
+    return out
+
+
+def testo_notte(n):
+    righe = ["\U0001F319 NOTTE - movimenti forti"]
+    for r in dict.fromkeys(x["regola"] for x in n):
+        g, m = [x for x in n if x["regola"] == r], MODELLO["notte"][r]
+        righe.append("")
+        for x in g:
+            righe.append(f"{NOME[x['t']]}: {x['salto']:+.1f}%, da {soldi(x['da'])} a {soldi(x['a'])}")
+        righe.append("Dalle 22:00 alle 8:00 italiane." if g[0]["cl"] == "crypto" else "Dalla chiusura all'apertura di New York.")
+        righe.append(CHIUSA[r])
+        if g[0]["cl"] == "azioni" and any(x["utili"] is None for x in g):
+            righe.append("Non sono riuscito a controllare le trimestrali: verificale.")
+        righe.append(f"Su {m['n']} notti simili il prezzo era piu' in alto (tra parentesi, di solito):")
+        righe += [f"- {s}: {p * 100:.0f}% ({q * 100:.0f}%)" for s, p, q in m["esiti"]]
+    return "\n".join(righe + ["", "Statistica sul passato, non un consiglio di acquisto."])
+
+
 def invia(txt):
     tok, chat = (os.getenv(k, "").strip() for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"))
     if not (tok and chat):
@@ -194,7 +271,7 @@ def main(modo):
         return
     ora = pd.Timestamp.now("UTC")
     stato = json.loads(STATO.read_text()) if STATO.exists() else {}
-    dati = scarica(ora)
+    dati, aperture = scarica(ora)
     print(f"Serie scaricate: {len(dati)} su {2 * len(TUTTI) + 3}. Regole attive: {len(ATTIVE)}.")
     if len(dati) < len(TUTTI):
         sys.exit("Troppi dati mancanti: controllo non affidabile.")
@@ -215,6 +292,17 @@ def main(modo):
         stato[k] = ora.isoformat()
         STATO.parent.mkdir(exist_ok=True)
         STATO.write_text(json.dumps(stato))      # subito: se il prossimo invio fallisce non si ripete questo
+    n = notte(dati, aperture, ora, stato)
+    if n:
+        txt = testo_notte(n)
+        if modo == "secco":
+            print(txt)
+        else:
+            invia(txt)
+            print("inviata la notte:", [x["t"] for x in n])
+            for x in n:
+                stato[x["k"]] = ora.isoformat()
+            STATO.write_text(json.dumps(stato))
     if modo != "secco":
         STATO.parent.mkdir(exist_ok=True)
         vecchi = (ora - pd.Timedelta(days=5)).isoformat()
