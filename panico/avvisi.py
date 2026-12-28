@@ -12,6 +12,7 @@ import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
 import motore as M
+import veloce as V
 from titoli import AZIONI, CATEGORIA, CLASSE, E_CRYPTO, MATERIE, NOME, TUTTI, riferimento
 
 QUI = pathlib.Path(__file__).parent
@@ -333,6 +334,26 @@ def testo_rimbalzi(n):
     return "\n".join(righe + ["", "A borsa chiusa gli scambi sono pochi: all'apertura il prezzo puo' essere diverso.", "Statistica sul passato, non un consiglio di acquisto."])
 
 
+def rimbalzi_veloci(ora, stato, secco):
+    """Crolli di poche ore che in passato hanno quasi sempre dato un +3% entro poche ore."""
+    stat = json.loads((QUI / "veloci.json").read_text())
+    f = ARCHIVIO / "veloci.json"
+    mem = V.leggi(f)
+    prima = json.dumps(mem)
+    barre, spy = V.scarica(sorted(E_CRYPTO), RIMB["azioni"], ora)
+    V.segui(mem, barre, ora)
+    n = V.nuovi(mem, barre, spy, ora)
+    print(f"Rimbalzi veloci: {len(barre)} titoli controllati, {len(n)} avvisi, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
+    for c in n:
+        txt = V.testo(c, stat, mem, NOME.get(c["t"]) or NOMI_USA.get(c["t"], c["t"]), soldi)
+        print(txt) if secco else invia(txt)
+    if not secco and json.dumps(mem) != prima:
+        ARCHIVIO.mkdir(exist_ok=True)
+        f.write_text(json.dumps(mem))
+        stato["_veloci"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
+        STATO.write_text(json.dumps(stato))
+
+
 def invia(txt):
     tok, chat = (os.getenv(k, "").strip() for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"))
     if not (tok and chat):
@@ -377,6 +398,10 @@ def main(modo):
         stato[k] = ora.isoformat()
         STATO.parent.mkdir(exist_ok=True)
         STATO.write_text(json.dumps(stato))      # subito: se il prossimo invio fallisce non si ripete questo
+    try:
+        rimbalzi_veloci(ora, stato, modo == "secco")
+    except Exception as x:      # non deve fermare il resto
+        print(f"rimbalzi veloci non controllati: {type(x).__name__}: {x}")
     n = notte(dati, aperture, ora, stato)
     if n:
         txt = testo_notte(n)

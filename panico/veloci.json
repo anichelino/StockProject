@@ -1,0 +1,117 @@
+{
+"c15": {
+"n": 230,
+"ok": 223,
+"entro": {
+"1": 170,
+"3": 195,
+"6": 210,
+"12": 215,
+"24": 223
+},
+"dal": "dal 2017",
+"rec_nome": "dal 2022",
+"rec_n": 34,
+"rec_ok": 31,
+"norm": 0.37,
+"sotto": -2.2,
+"sotto10": -13.3,
+"peggio": -42.9,
+"persi": -9.4,
+"ore": 0.25,
+"giorni": 96,
+"prima_giu": 0.43,
+"anno": 0,
+"titolo": {
+"fin": "5 ore",
+"X": 15,
+"cl": "crypto"
+}
+},
+"c20": {
+"n": 309,
+"ok": 287,
+"entro": {
+"1": 166,
+"3": 221,
+"6": 252,
+"12": 271,
+"24": 287
+},
+"dal": "dal 2017",
+"rec_nome": "dal 2022",
+"rec_n": 62,
+"rec_ok": 54,
+"norm": 0.371,
+"sotto": -2.8,
+"sotto10": -15.4,
+"peggio": -45.3,
+"persi": -7.8,
+"ore": 0.75,
+"giorni": 117,
+"prima_giu": 0.48,
+"anno": 5,
+"titolo": {
+"fin": "24 ore",
+"X": 20,
+"cl": "crypto"
+}
+},
+"c10": {
+"n": 729,
+"ok": 643,
+"entro": {
+"1": 362,
+"3": 496,
+"6": 559,
+"12": 611,
+"24": 643
+},
+"dal": "dal 2017",
+"rec_nome": "dal 2022",
+"rec_n": 134,
+"rec_ok": 115,
+"norm": 0.368,
+"sotto": -2.5,
+"sotto10": -12.8,
+"peggio": -52.5,
+"persi": -6.1,
+"ore": 0.75,
+"giorni": 292,
+"prima_giu": 0.47,
+"anno": 12,
+"titolo": {
+"fin": "5 ore",
+"X": 10,
+"cl": "crypto"
+}
+},
+"a10": {
+"n": 41,
+"ok": 35,
+"entro": {
+"1": 10,
+"3": 21,
+"7": 33,
+"14": 35
+},
+"dal": "da febbraio 2024",
+"rec_nome": "da luglio 2025",
+"rec_n": 13,
+"rec_ok": 11,
+"norm": 0.492,
+"sotto": -1.7,
+"sotto10": -8.0,
+"peggio": -18.7,
+"persi": -5.0,
+"ore": 3.0,
+"giorni": 28,
+"prima_giu": 0.34,
+"anno": 10,
+"titolo": {
+"fin": "5 ore di borsa",
+"X": 10,
+"cl": "azioni"
+}
+}
+}
