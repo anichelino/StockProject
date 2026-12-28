@@ -81,6 +81,8 @@ def scarica(cripto, azioni, ora):
         for t in azioni + ["SPY"]:
             try:
                 d = x[t][["Open", "High", "Low", "Close"]].dropna()
+                if t == "SPY" and not len(d):       # senza S&P 500 salterebbero tutte le azioni: riprova
+                    d = yf.Ticker(t).history(period="10d", interval="1h", auto_adjust=False)[["Open", "High", "Low", "Close"]].dropna()
                 h = d.index.tz_convert(NY)
                 d = d[(h.hour * 60 + h.minute >= 570) & (h.hour < 16)]      # solo barre della seduta
             except KeyError:
