@@ -13,16 +13,21 @@ LIVELLI = (1, 2, 3, 5, 10, 15, 20)
 GIORNI = ((1, "1 giorno"), (2, "2 giorni"), (5, "1 settimana"))
 ORE = ((1, "1 ora"), (3, "3 ore"), (7, "1 giorno"), (14, "2 giorni"), (35, "1 settimana"))
 QUARTI = ((4, "1 ora"), (12, "3 ore"), (96, "1 giorno"), (192, "2 giorni"), (672, "1 settimana"))
-# Le 10 aziende piu' grandi quotate a New York per valore (29/12/2026), esclusa Berkshire che quasi non ha crolli; l'argento; le 5 crypto.
+# Le 10 aziende piu' grandi quotate a New York per valore (29/12/2026), esclusa Berkshire che quasi non ha crolli; ASML; 5 materie prime; 5 crypto.
 GRUPPI = {"AAPL": "stabili", "GOOGL": "stabili", "MSFT": "stabili", "NVDA": "mosse", "AMZN": "stabili", "AVGO": "mosse", "META": "stabili", "TSM": "stabili", "TSLA": "mosse", "LLY": "stabili",
-          "SLV": "argento", **dict.fromkeys(("BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "BNB-USD"), "crypto")}      # in ordine di valore
-NUOVE = {"META": "Meta (Facebook)", "AVGO": "Broadcom", "TSM": "TSMC"}         # non sono fra i 43 titoli seguiti dagli altri avvisi
-OBIETTIVI = {"stabili": (3, 5), "mosse": (3, 5), "argento": (3, 5), "crypto": (5, 10)}      # rialzo % guardato entro 1 giorno e entro 1 settimana
+          "ASML": "asml", "SLV": "argento", "CPER": "rame", "WEAT": "grano", "COCO.L": "cacao", "UNG": "gas", **dict.fromkeys(("BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "BNB-USD"), "crypto")}      # in ordine di valore
+MATERIE = ("argento", "rame", "grano", "cacao", "gas")
+LONDRA = "COCO.L"         # il fondo sul cacao e' quotato a Londra (in dollari): orari diversi, e si guarda solo il calo di un giorno
+NUOVE = {"META": "Meta (Facebook)", "AVGO": "Broadcom", "TSM": "TSMC", "COCO.L": "Cacao"}         # non sono fra i 43 titoli seguiti dagli altri avvisi
+OBIETTIVI = {"stabili": (3, 5), "mosse": (3, 5), "argento": (3, 5), "crypto": (5, 10), "asml": (3, 5), "rame": (2, 3), "grano": (2, 3), "cacao": (3, 5), "gas": (3, 5)}      # rialzo % guardato entro 1 giorno e entro 1 settimana
 # codice: (gruppo, passo, nome della finestra, barre, calo %, % sotto il massimo di un anno, tappe). Prima le piu' importanti.
 REGOLE = {
     "g_stabili": ("stabili", "1d", "1 giorno", 1, 5, 25, GIORNI), "g_mosse": ("mosse", "1d", "1 giorno", 1, 8, 25, GIORNI), "g_argento": ("argento", "1d", "1 giorno", 1, 6, 25, GIORNI),
+    "g_asml": ("asml", "1d", "1 giorno", 1, 6, 25, GIORNI), "g_rame": ("rame", "1d", "1 giorno", 1, 4, 15, GIORNI), "g_grano": ("grano", "1d", "1 giorno", 1, 3, 25, GIORNI),
+    "g_cacao": ("cacao", "1d", "1 giorno", 1, 5, 25, GIORNI), "g_gas": ("gas", "1d", "1 giorno", 1, 8, 40, GIORNI),
     "o3_stabili": ("stabili", "1h", "3 ore", 3, 5, 25, ORE), "o1_stabili": ("stabili", "1h", "1 ora", 1, 4, 25, ORE),
     "o3_mosse": ("mosse", "1h", "3 ore", 3, 7, 25, ORE), "o1_mosse": ("mosse", "1h", "1 ora", 1, 6, 25, ORE),
+    "o3_asml": ("asml", "1h", "3 ore", 3, 5, 25, ORE), "o1_asml": ("asml", "1h", "1 ora", 1, 4, 25, ORE), "o3_grano": ("grano", "1h", "3 ore", 3, 2, 25, ORE),
     "o5_argento": ("argento", "1h", "5 ore", 5, 7, 25, ORE), "o1_argento": ("argento", "1h", "1 ora", 1, 5, 25, ORE),
     "c15": ("crypto", "15m", "24 ore", 96, 15, 30, QUARTI), "c10": ("crypto", "15m", "3 ore", 12, 10, 30, QUARTI), "c7": ("crypto", "15m", "30 minuti", 2, 7, 30, QUARTI)}
 PASSO = {"1d": "1 giorno", "1h": "1 ora", "15m": "15 minuti"}
@@ -84,7 +89,7 @@ def studia(cod, D, MX, nomi, oggi):
             if i < u + dist or i + 1 + r >= len(d) or not np.isfinite(p[i]):
                 continue
             u, q = i, H[i + 1 + r:i + 1 + r + tappe[-1][0]] / p[i] * 100 - 100
-            quando = fine(d.index[i], tf, cr)
+            quando = fine(d.index[i], tf, cr) - pd.Timedelta(hours=4.5 if t == LONDRA else 0)
             casi.append(dict(t=t, quando=quando, calo=(d.Close.iloc[i] / d.Close.iloc[i - W] - 1) * 100, su=su[:, i], giu=giu[:, i], pieno=len(q) == tappe[-1][0],
                              ore=[int(np.argmax(q >= g)) + 1 if len(q) and q.max() >= g else None for g in LIVELLI]))
     if not casi:
@@ -144,7 +149,7 @@ def riassunto(giorni, ore, quarti, nomi, oggi):
         if gr and gr != "crypto":
             s = np.zeros(len(d), bool)
             s[segnale(d, "g_" + gr, MX["1d"][t])] = True
-            if gr != "argento":
+            if gr not in MATERIE:
                 su = ((d.Close / d.Close.shift() - 1).to_numpy() * 100 >= 10) & (d.index >= "2012")
                 presi, tutti = presi + int((su & np.r_[False, s[:-1]]).sum()), tutti + int(su.sum())
         g[t] = dict(nome=nomi(t), **grandi(d, t.endswith("-USD"), s))

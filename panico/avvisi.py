@@ -7,11 +7,13 @@
 Regole in ore: valutate a ogni ora chiusa. Regole in giorni: valutate dopo la chiusura di New York (22:00 italiane),
 perche' cosi' sono state verificate. Dopo il controllo, una volta per ogni ora chiusa, aggiunge i prezzi nuovi all'archivio e ricalcola le probabilita'.
 """
-import json, os, pathlib, sys, time
+import html, json, os, pathlib, sys, time
 import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
 import lampo as LA
+import lunghi as LU
+import notizie as NO
 import scatti as SC
 import sedute as SE
 import motore as M
@@ -279,6 +281,9 @@ TEMPI, SCATTI, LAMPO = ARCHIVIO / "tempi_segnali.json", ARCHIVIO / "scatti_segna
 URL_TEMPI = URL_RISALITE.replace("risalite.json", "tempi.json")
 
 
+LUNGHI = ARCHIVIO / "lunghi_numeri.json"
+
+
 def tempi_nuovi():
     """Segnali e tempi ricalcolati stanotte da giornaliero.py. Se manca qualcosa restano quelli di prima."""
     try:
@@ -297,6 +302,11 @@ def tempi_nuovi():
         r = requests.get(URL_TEMPI.replace("tempi.json", "lampo.json"), timeout=20)
         r.raise_for_status()
         d = dict(regole={k: {a: b for a, b in x.items() if a != "casi"} for k, x in r.json()["regole"].items()})
+        r = requests.get(URL_TEMPI.replace("tempi.json", "lunghi.json"), timeout=20)
+        r.raise_for_status()
+        if r.json()["soglie"] == LU.SOGLIE:
+            LUNGHI.write_text(r.text)
+            print("crolli lunghi aggiornati")
         if set(d["regole"]) == set(LA.REGOLE):
             LAMPO.write_text(json.dumps(d))
             print("risalite lampo aggiornate")
@@ -401,10 +411,18 @@ def scarica_lampo(ora, dati):
     """Barre di oggi e massimo dell'ultimo anno dei titoli importanti. Azioni e argento solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
     out, ny = {"1d": {}, "1h": {}, "15m": dict(_quarti)}, ora.tz_convert(NY)
     mx = {t: float(dati[t, "1d"].High.iloc[-365:].max()) for t in E_CRYPTO if (t, "1d") in dati}
+    lo = ora.tz_convert("Europe/London")
+    if lo.weekday() < 5 and 16.35 <= lo.hour + lo.minute / 60 < 19:      # cacao: a Londra si chiude alle 16:30
+        d = yf.Ticker(LA.LONDRA).history(period="2y", interval="1d", auto_adjust=False)[COL[:4]].dropna()
+        d.index = d.index.tz_localize(None).normalize()
+        if len(d) > 200:
+            mx[LA.LONDRA] = float(d[d.index.date < lo.date()].Close.iloc[-251:].max())
+            if d.index[-1].date() == lo.date():
+                out["1d"][LA.LONDRA] = d
     h, oggi = ny.hour + ny.minute / 60, ny.date()
     if ny.weekday() > 4 or not 9.75 <= h < 16.6:
         return out, mx
-    tick = [t for t, g in LA.GRUPPI.items() if g != "crypto"]
+    tick = [t for t, g in LA.GRUPPI.items() if g != "crypto" and t != LA.LONDRA]
     for tf, k in (("1d", dict(period="2y", interval="1d")), ("1h", dict(period="10d", interval="1h"))):
         x, z = yf.download(tick, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k), {}
         for _ in range(3):          # Yahoo a volte salta qualche titolo: si richiedono solo quelli
@@ -447,7 +465,7 @@ def risalite_lampo(ora, stato, secco, dati):
     print(f"Crolli veloci: {', '.join(f'{len(d)} titoli a {LA.PASSO[tf]}' for tf, d in barre.items())}, {len(mx)} massimi, {len(n)} avvisi.")
 
     def utili(t):
-        if LA.GRUPPI[t] in ("argento", "crypto"):
+        if LA.GRUPPI[t] in LA.MATERIE + ("crypto",):
             return False
         u = date_utili(t)
         return u is not None and I.con_utili(ora.tz_convert(NY).date(), {M.giorno(x) for x in u})
@@ -457,6 +475,78 @@ def risalite_lampo(ora, stato, secco, dati):
         stato.update(chiavi)
         ARCHIVIO.mkdir(exist_ok=True)
         STATO.write_text(json.dumps(stato))
+
+
+nome_di = lambda t: LA.NUOVE.get(t) or NOME.get(t) or NOMI_USA.get(t, t)
+
+
+def a_giorni(tick):
+    """Due anni di barre a giorni, richiedendo i titoli che Yahoo salta."""
+    out = {}
+    for t in tick:
+        for _ in range(3):
+            d = yf.Ticker(t).history(period="2y", interval="1d", auto_adjust=False)
+            if len(d):
+                d.index = d.index.tz_localize(None).normalize()
+                out[t] = d[COL[:4]].dropna()
+                break
+            time.sleep(1)
+    return out
+
+
+def crolli_lunghi(ora, stato, secco, dati):
+    """Una volta al giorno per gruppo: titoli che hanno perso in 2 mesi quanto capita solo ogni 2 anni circa."""
+    titoli = json.loads((LUNGHI if LUNGHI.exists() else QUI / "lunghi.json").read_text())["titoli"]
+    ieri, oggi, giri = ora.tz_localize(None).normalize() - pd.Timedelta(days=1), SE.seduta(ora), []
+    if stato.get("_lunghi_crypto") != str(ieri.date()):
+        b = {t: dati[t, "1d"][dati[t, "1d"].index <= ieri] for t in E_CRYPTO if (t, "1d") in dati}
+        giri.append(("_lunghi_crypto", ieri, b, len(E_CRYPTO), ora.hour >= 12))
+    if oggi is not None and stato.get("_lunghi_borsa") != str(oggi.date()):
+        b = {**scarica_borsa(oggi)[0], **{t: dati[t, "1d"] for t, *_ in MATERIE if (t, "1d") in dati}, **a_giorni(LA.NUOVE)}
+        giri.append(("_lunghi_borsa", oggi, b, len(LU.SOGLIE) - len(E_CRYPTO), ora.tz_convert(NY).hour >= 19))
+    for chiave, g, b, attesi, ultimo in giri:
+        b = {t: d for t, d in b.items() if t in LU.SOGLIE and len(d) and d.index[-1] == g}
+        n = [c for c in LU.nuovi(b) if f"lungo|{c['t']}|{g.date()}" not in stato]
+        print(f"Crolli lunghi ({chiave[8:]}, {g.date()}): {len(b)} titoli su {attesi}, {len(n)} avvisi.")
+        for c, txt in zip(n, LU.testi(n, titoli, nome_di, soldi)):
+            if secco:
+                print(txt)
+                continue
+            invia(txt)
+            stato[f"lungo|{c['t']}|{g.date()}"] = ora.isoformat()
+            ARCHIVIO.mkdir(exist_ok=True)
+            STATO.write_text(json.dumps(stato))
+        if not secco and (len(b) == attesi or ultimo):
+            stato[chiave] = str(g.date())
+            ARCHIVIO.mkdir(exist_ok=True)
+            STATO.write_text(json.dumps(stato))
+
+
+def avvisi_notizie(ora, stato, secco):
+    """Ogni mezz'ora circa: comunicati ufficiali SEC e fatti riportati dai giornali piu' affidabili."""
+    if ora.minute % 30 >= 15 and not secco:
+        return
+    f = ARCHIVIO / "notizie.json"
+    visti, (n, bene) = NO.leggi(f), NO.raccogli()
+    print(f"::notice::Notizie: {bene['giornali']} ricerche su {len(NO.CERCA)}, SEC {bene['sec']} aziende su {len(NO.CIK)}, {len(n)} notizie in 2 giorni.")
+    n = NO.scegli(n, visti, ora)
+    if not n:
+        return
+    prezzi = {}
+    for t, d in a_giorni({t for x in n for t in [x["t"]] + x["altri"]}).items():
+        if len(d) > 100:
+            c = d.Close
+            prezzi[t] = (float(c.iloc[-1]), float(c.iloc[-1] / c.iloc[-2] - 1) * 100, float(c.iloc[-1] / c.iloc[-(365 if t in E_CRYPTO else 252):].max() - 1) * 100)
+    for x in n:
+        if x["fonte"] == "SEC":
+            x["testo"] = NO.estratto(x)
+    if not secco:       # prima di mandarle: se un invio fallisce, meglio perderne una che ripeterle tutte
+        ARCHIVIO.mkdir(exist_ok=True)
+        f.write_text(json.dumps(visti, ensure_ascii=False))
+        stato["notizie"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
+        STATO.write_text(json.dumps(stato))
+    for txt, link in NO.testi(n, nome_di, prezzi, soldi):
+        print(txt, link, "\n") if secco else invia(txt, link)
 
 
 def rimbalzi_veloci(ora, stato, secco):
@@ -571,12 +661,15 @@ def rimbalzi_tempi(ora, stato, secco, dati):
         STATO.write_text(json.dumps(stato))
 
 
-def invia(txt):
+def invia(txt, link=None):
     tok, chat = (os.getenv(k, "").strip() for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"))
     if not (tok and chat):
         sys.exit("Mancano TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID.")
+    corpo = dict(chat_id=chat, text=txt)
+    if link:        # l'indirizzo sta dietro a una parola: quelli di Google News sono lunghissimi
+        corpo.update(text=f'{html.escape(txt, quote=False)}\n\n<a href="{html.escape(link)}">Leggi la notizia</a>', parse_mode="HTML")
     try:
-        r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json=dict(chat_id=chat, text=txt), timeout=20)
+        r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json=corpo, timeout=20)
     except requests.RequestException as x:      # mai stampare l'indirizzo: contiene il token
         sys.exit(f"Telegram non raggiungibile ({type(x).__name__}).")
     if r.status_code != 200:
@@ -623,6 +716,14 @@ def main(modo):
         risalite_lampo(ora, stato, modo == "secco", dati)
     except Exception as x:
         print(f"crolli veloci non controllati: {type(x).__name__}: {x}")
+    try:
+        crolli_lunghi(ora, stato, modo == "secco", dati)
+    except Exception as x:
+        print(f"::warning::crolli lunghi non controllati: {type(x).__name__}: {x}")
+    try:
+        avvisi_notizie(ora, stato, modo == "secco")
+    except Exception as x:
+        print(f"::warning::notizie non controllate: {type(x).__name__}: {x}")
     try:
         rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:

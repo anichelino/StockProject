@@ -20,7 +20,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import avvisi as A
 import impara as I
 import lampo as LA
+import lunghi as LU
 import motore as M
+import notizie as NO
 import scatti as SC
 import sedute as SE
 import tempi as T
@@ -333,7 +335,7 @@ def controlla_json(nuovi, cart):
     """Meglio la dashboard di ieri che una sbagliata: i casi passati non possono sparire."""
     conta = {"scatti": lambda d: sum(c[0] for g in d["durata"].values() for r in g for c in r),
              "veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "tempi": lambda d: sum(n for t in d["titoli"].values() for g in t["tab"].values() for f in g.values() for _, n in f),
-             "lampo": lambda d: sum(r["n"] for r in d["regole"].values()) if set(d["regole"]) == set(LA.REGOLE) else 0, "notte": lambda d: sum(map(len, d["notti"].values())),
+             "lampo": lambda d: sum(r["n"] for r in d["regole"].values()) if set(d["regole"]) == set(LA.REGOLE) else 0, "lunghi": lambda d: sum(t["n"] for t in d["titoli"].values()) if d["soglie"] == LU.SOGLIE else 0, "notte": lambda d: sum(map(len, d["notti"].values())),
              "riassunto": lambda d: sum(r["n"] for r in d["regole"])}
     for k, f in conta.items():
         p = cart / f"{k}.json"
@@ -360,6 +362,18 @@ def main(archivio, storico):
         print("Azioni a 15 minuti conservate:", len(quarti(storico / "minuti", sorted({t for t, x in LA.GRUPPI.items() if x != "crypto"} | set(AZ)), ora)))
     except Exception as x:
         print(f"15 minuti non conservati: {type(x).__name__}: {x}")
+    out["lunghi"] = LU.riassunto({**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t))
+    if len(out["lunghi"]["titoli"]) != len(LU.SOGLIE):
+        raise ValueError(f"crolli lunghi: {len(out['lunghi']['titoli'])} titoli su {len(LU.SOGLIE)}")
+    try:        # se le fonti non rispondono restano le notizie di ieri
+        n, bene = NO.raccogli(24 * 7)
+        if bene["giornali"] >= 15:
+            visti, u = [], []
+            for q in pd.date_range(ora - pd.Timedelta(days=7), ora, freq="30min"):      # le stesse scelte fatte dal vivo
+                u += NO.scegli([x for x in n if x["quando"] <= q], visti, q)
+            out["notizie"] = [[LA.NUOVE.get(x["t"]) or NOMI.get(x["t"], x["t"]), int(x["quando"].timestamp() // 60), x["tipo"], x["segno"], x["voce"], x["titolo"], x["fonte"], x["link"]] for x in u[::-1]]
+    except Exception as x:
+        print(f"notizie non aggiornate: {type(x).__name__}: {x}")
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
         raise ValueError(f"l'archivio dei 27 titoli e' fermo al {fino}")
