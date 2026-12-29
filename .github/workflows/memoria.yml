@@ -4,6 +4,8 @@ name: Memoria giornaliera panico
 # Aggiunge i prezzi del giorno allo storico e ricalcola i dati della dashboard, nel ramo panico-storico.
 on:
   workflow_dispatch:
+  schedule:            # riserva, se la partenza dopo la copia non riesce: rifarla due volte non fa danni
+    - cron: "40 4 * * *"
   push:                # anche quando cambia il programma
     branches: [main]
     paths: [panico/giornaliero.py, .github/workflows/memoria.yml]
