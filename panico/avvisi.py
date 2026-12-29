@@ -252,7 +252,24 @@ def testo_notte(n):
     return "\n".join(righe + ["", "Statistica sul passato, non un consiglio di acquisto."])
 
 
-RIMB = json.loads((QUI / "rimbalzo.json").read_text())      # numeri calcolati da rimbalzo2.py: non si aggiornano da soli
+RIMB = json.loads((QUI / "rimbalzo.json").read_text())      # numeri di partenza; quelli rifatti ogni giorno stanno in archivio/risalite.json
+RISALITE = ARCHIVIO / "risalite.json"
+if RISALITE.exists():
+    RIMB["fasce"] = json.loads(RISALITE.read_text())
+URL_RISALITE = "https://raw.githubusercontent.com/anichelino/StockProject/panico-storico/dashboard/risalite.json"
+
+
+def risalite_nuove():
+    """Numeri ricalcolati stanotte da giornaliero.py. Se manca qualcosa restano quelli di prima."""
+    try:
+        r = requests.get(URL_RISALITE, timeout=20)
+        r.raise_for_status()
+        f = r.json()["fasce"]
+        if all(f[k]["n"] >= RIMB["fasce"][k]["n"] * 0.97 and len(f[k]["esiti"]) == 3 for k in ("3", "5")):
+            RISALITE.write_text(json.dumps(f))
+            print("numeri delle risalite notturne aggiornati")
+    except Exception as x:
+        print(f"numeri delle risalite notturne non aggiornati: {type(x).__name__}: {x}")
 NOMI_USA = {"TSLA": "Tesla", "BRK-B": "Berkshire Hathaway", "LLY": "Eli Lilly", "UNH": "UnitedHealth", "NFLX": "Netflix", "LMT": "Lockheed Martin",
             "UPS": "UPS", "VZ": "Verizon", "NEE": "NextEra Energy", "UBER": "Uber", "PLTR": "Palantir", "COIN": "Coinbase", "MRNA": "Moderna",
             "SAP": "SAP", "HSBC": "HSBC", "RHHBY": "Roche"}
@@ -479,7 +496,8 @@ def impara(dati, ora):
         print("Ora gia' imparata.")
         return
     u = {}
-    if ora.hour == 6:       # date delle trimestrali: basta una volta al giorno
+    if ora.hour == 6:       # basta una volta al giorno
+        risalite_nuove()
         u = {t: d for t, *_ in AZIONI if (d := date_utili(t)) is not None and len(d)}
     m = I.aggiorna(ARCHIVIO, dati, u, ora)
     print(f"Modello ricalcolato: {sum(r['attiva'] for r in m['regole'])} regole attive, {sum(r['n'] for r in m['regole'])} casi.")

@@ -1,0 +1,45 @@
+name: Memoria giornaliera panico
+
+# Una volta al giorno, dopo la copia dell'archivio delle 3 UTC (la fa partire "Avvisi panico").
+# Aggiunge i prezzi del giorno allo storico e ricalcola i dati della dashboard, nel ramo panico-storico.
+on:
+  workflow_dispatch:
+  push:                # anche quando cambia il programma
+    branches: [main]
+    paths: [panico/giornaliero.py, .github/workflows/memoria.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: panico-memoria
+  cancel-in-progress: false
+
+jobs:
+  memoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -q yfinance pandas numpy requests lxml
+      - name: Prende archivio e storico
+        run: |
+          mkdir -p archivio
+          git fetch -q --depth 1 origin panico-dati
+          git archive FETCH_HEAD | tar -x -C archivio
+          git clone -q --depth 1 --branch panico-storico "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" storico
+      - name: Aggiunge la giornata e rifa' i conti
+        run: python panico/giornaliero.py archivio storico
+      # Un solo commit, cosi' il repository non cresce ogni giorno: i file contengono gia' tutto il passato.
+      - name: Salva
+        run: |
+          cd storico
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan nuovo
+          git add -A && git commit -qm "Storico panico $(date -u +%F)"
+          git push -qf origin nuovo:panico-storico
