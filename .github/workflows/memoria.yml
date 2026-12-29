@@ -2,13 +2,14 @@ name: Memoria giornaliera panico
 
 # Una volta al giorno, dopo la copia dell'archivio delle 3 UTC (la fa partire "Avvisi panico").
 # Aggiunge i prezzi del giorno allo storico e ricalcola i dati della dashboard, nel ramo panico-storico.
+# Poi mette la pagina online (GitHub Pages, ramo gh-pages).
 on:
   workflow_dispatch:
   schedule:            # riserva, se la partenza dopo la copia non riesce: rifarla due volte non fa danni
     - cron: "40 4 * * *"
   push:                # anche quando cambia il programma
     branches: [main]
-    paths: [panico/giornaliero.py, .github/workflows/memoria.yml]
+    paths: [panico/giornaliero.py, dashboard/**, .github/workflows/memoria.yml]
 
 permissions:
   contents: write
@@ -45,3 +46,15 @@ jobs:
           git checkout -q --orphan nuovo
           git add -A && git commit -qm "Storico panico $(date -u +%F)"
           git push -qf origin nuovo:panico-storico
+      - name: Aggiorna la pagina pubblica
+        run: |
+          mkdir -p sito/dati
+          cp dashboard/index.html sito/
+          cp storico/dashboard/*.json sito/dati/
+          touch sito/.nojekyll
+          cd sito
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Dashboard $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

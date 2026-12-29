@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cali da panico</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#f1f2f4);--mut:light-dark(#55585e,#a5a9b0);--line:light-dark(#c3c6cb,#3a3d42);--or:#ff4f00;--slab:light-dark(#111214,#000);--field:light-dark(#fff,#1f2124)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2{font-weight:500;line-height:1.05;margin:0 0 14px;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(32px,5vw,52px);max-width:20ch}h2{font-size:clamp(25px,3vw,34px)}
+p{max-width:68ch;margin:0 0 12px}.mut{color:var(--mut)}small,.mut{font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin:18px 0 4px}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.o{background:var(--or)}.g{background:var(--bg);border:2px solid var(--ink)}
+.r{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr) minmax(0,11.5rem);gap:4px 20px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}
+.r b{font-weight:500}.r small{color:var(--mut);display:block}.sc{position:relative;height:22px}
+.sc::before{content:"";position:absolute;inset:10px 0 auto;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%),linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat}
+.sc span{position:absolute;top:9px;height:4px;background:var(--or)}.sc i{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;transform:translateX(-50%)}
+.dark{background:var(--slab);color:#f1f2f4}.dark .mut{color:#b4b8bf}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px}.three strong{font-size:46px;font-weight:500;line-height:1.1;display:block}.three .hot{color:var(--or)}
+label{font-size:14px;display:grid;gap:4px;flex:1 1 220px}select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px;width:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0;align-items:end}.ck{display:flex;flex:0 1 auto;align-items:center;min-height:44px;gap:8px;font-size:15px}.ck input{width:20px;height:20px;accent-color:var(--or)}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.fig{position:relative;margin:14px 0}svg{display:block;width:100%;height:320px}svg text{fill:var(--mut);font:13px Geist,sans-serif}
+#tip{position:absolute;pointer-events:none;background:var(--slab);color:#fff;padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.4;display:none;max-width:240px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--mut);text-align:left}td,th{padding:9px 14px 9px 0;border-top:1px solid var(--line);vertical-align:top}thead th{border:0}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--ink);background:none;color:inherit;margin-top:14px;cursor:pointer}
+.on{display:inline-block;background:var(--or);color:#111214;border-radius:4px;padding:0 7px;font-size:13px;font-weight:500}
+h3{font-weight:500;font-size:22px;margin:26px 0 10px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px 48px;margin-bottom:18px}
+.h{display:grid;grid-template-columns:8rem minmax(0,1fr) 6.5rem;gap:12px;align-items:center;font-size:14px;padding:3px 0;font-variant-numeric:tabular-nums}.h div{height:12px;background:var(--or);border-radius:0 4px 4px 0;min-width:1px}.h div.po{background:none;border:1.5px solid var(--mut)}
+li{margin-bottom:8px;max-width:75ch}ul{padding-left:20px;margin:0}
+@media(max-width:700px){.r{grid-template-columns:minmax(0,1fr)}svg{height:240px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 9em}.stack td::before{content:attr(data-l);float:left;width:8.5em;margin-left:-9em;color:var(--mut)}}
+</style></head><body>
+<header class="band"><div class="in"><h1>Dopo un crollo, il rimbalzo c'è spesso. Non sempre.</h1>
+<p>Ho controllato 27 titoli su tutto lo storico disponibile. Per ogni calo: ha recuperato almeno metà di quanto aveva perso, entro la scadenza? Il confronto giusto è con un giorno qualunque, perché un'azione che cresce da anni risale comunque. Gli ultimi 15 anni contano quattro volte più di quelli prima.</p>
+<div class="key"><span><i class="o"></i>Dopo il calo</span><span><i class="g"></i>Stesso rialzo partendo da un momento qualunque</span></div><div id="ip"></div></div></header>
+<section class="band" style="padding-top:0"><div class="in"><h2>Rimbalzi veloci: +3% entro poche ore</h2>
+<p>Dopo questi crolli il prezzo ha quasi sempre toccato almeno +3% in poco tempo. Le percentuali partono dal prezzo di quando arriva l'avviso, non dal minimo.</p>
+<table class="stack"><thead><tr><th>Crollo</th><th>Casi riusciti</th><th>Entro 1 ora</th><th>Entro 3 ore</th><th>In giornata</th><th>In tutto</th><th>Momento qualunque</th><th>Periodo recente</th></tr></thead><tbody id="vr"></tbody></table>
+<p class="mut" style="margin-top:12px">Crypto: «in giornata» vuol dire entro 12 ore, «in tutto» entro 24. Azioni: 7 e 14 ore di borsa, cioè una e due sedute, su 32 titoli.</p>
+<p>«Quasi sempre» non vuol dire senza rischio. Sulle crypto, in quasi metà dei casi il prezzo è prima sceso di un altro 3% o più, e in un caso su dieci di oltre il 13%. Il +3% può anche durare pochi minuti.</p>
+<h3>Tutti i casi, dal più recente</h3><div class="ctl"><label>Crollo<select id="vs"></select></label></div>
+<table class="stack"><thead><tr><th>Titolo</th><th>Inizio discesa</th><th>Soglia superata</th><th>Calo</th><th>+3% toccato</th><th>Discesa prima del +3%</th></tr></thead><tbody id="vn"></tbody></table><button id="vp">Mostra altri 25</button></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Azioni: +3% in settimane o mesi</h2>
+<p>Quando un'azione scende molto dal suo massimo, quante volte ha poi toccato almeno +3%? Conto dall'apertura della seduta dopo il segnale, su 32 azioni dal 1990. Tra parentesi, partendo da un giorno qualunque.</p>
+<table class="stack"><thead><tr><th>Calo dal massimo</th><th>Casi</th><th>Entro 1 settimana</th><th>Entro 2 settimane</th><th>Entro 1 mese</th><th>Entro 3 mesi</th><th>Dal 2020, 3 mesi</th></tr></thead><tbody id="lr"></tbody></table>
+<p style="margin-top:12px">Guarda soprattutto le prime due settimane: lì il vantaggio è grande. In tre mesi un'azione tocca +3% quasi nove volte su dieci anche partendo da un giorno qualunque.</p>
+<p>In più di metà dei casi il prezzo è prima sceso di un altro 3% o più, e in uno su dieci di circa il 18% o più. Quando il +3% non è arrivato, dopo tre mesi la perdita tipica era fra il 16% e il 21%.</p>
+<p class="mut" id="ld"></p>
+<h3>Tutti i casi, dal più recente</h3><div class="ctl"><label>Calo<select id="ls"></select></label><label>Azione<select id="lt"></select></label></div>
+<table class="stack"><thead><tr><th>Azione</th><th>Massimo</th><th>Segnale</th><th>Calo</th><th>+3% toccato</th><th>Discesa prima del +3%</th></tr></thead><tbody id="ln"></tbody></table><button id="lp">Mostra altri 25</button></div></section>
+<section class="band dark"><div class="in"><h2>Come si riconosce il panico senza motivo</h2>
+<p class="mut">Azioni, cali da 1 giorno a 3 mesi: quota che ha recuperato almeno metà. Tra parentesi, un momento qualunque.</p><div class="three" id="fil"></div></div></section>
+<section class="band"><div class="in"><h2>Tutti i cali, titolo per titolo</h2>
+<div class="ctl"><label>Titolo<select id="tit"></select></label><label>Tipo di calo<select id="reg"></select></label><label class="ck"><input type="checkbox" id="rec" checked>Ultimi 15 anni</label><label class="ck"><input type="checkbox" id="pan">Solo cali da panico</label></div>
+<p id="sin" aria-live="polite">Carico i dati…</p>
+<div class="fig"><svg id="gr" role="img" aria-label="Prezzo settimanale con i cali segnati"></svg><div id="tip"></div></div>
+<div class="key"><span><i class="o"></i>Calo con almeno metà recuperata in tempo</span><span><i class="g"></i>Calo non recuperato in tempo o ancora in corso</span></div>
+<p class="mut" id="nota"></p>
+<h3>Dopo quanto è più in alto di quando scatta il calo?</h3><div id="sa"></div><p class="mut" style="margin-top:10px">Barra: dopo il calo (vuota con meno di 10 casi). Tra parentesi: un momento qualunque dello stesso titolo.</p>
+<div id="ora"><h3>Ora per ora</h3><div class="two"><div><p>Quanti hanno recuperato metà del calo, col passare delle ore</p><div id="cu"></div></div><div><p>Stesso esito, diviso per l'ora italiana in cui è scattato il calo</p><div id="fa"></div></div></div>
+<p class="mut">Azioni, cali dell'1% in un'ora: quelli scattati nella prima ora di borsa, salto notturno compreso, recuperano metà nel 41% dei casi (momento qualunque 38%); quelli scattati più tardi nel 57% (momento qualunque 49%). Vale sia nel primo sia nel secondo periodo.</p>
+<p class="mut">Sulle crypto le ore migliori di un periodo non restano tali in quello dopo: l'ora del giorno, da sola, non è un segnale affidabile. Con meno di 10 casi la barra è vuota: è quasi solo caso.</p></div>
+<table class="stack"><thead><tr><th>Inizio discesa</th><th>Soglia superata</th><th>Punto più basso</th><th>Metà recuperata</th><th>Tutto recuperato</th><th>Calo massimo</th></tr></thead><tbody id="tb"></tbody></table><button id="piu">Mostra altri 25</button></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Cosa succede dopo una notte forte</h2>
+<p>Azioni e materie prime: dalla chiusura all'apertura di New York, di solito dalle 22:00 alle 15:30 italiane. Crypto: dalle 22:00 alle 8:00. Conto solo le notti da almeno 5% in su o in giù.</p>
+<p class="mut">Quante volte il prezzo era più in alto rispetto a fine notte. Tra parentesi, dopo una notte qualunque. I cali notturni delle materie prime non ci sono: non mostrano uno schema affidabile.</p>
+<table class="stack"><thead><tr><th>Notte</th><th>Casi</th><th>La sera stessa</th><th>Dopo 1 settimana</th><th>Dopo 1 mese</th></tr></thead><tbody id="nr"></tbody></table>
+<h3>Le notti forti di <span id="nt"></span></h3><p class="mut">Segue il titolo scelto sopra. Le variazioni partono dal prezzo di fine notte.</p>
+<table class="stack"><thead><tr><th>Mattina del</th><th>Nella notte</th><th>Fino alla sera</th><th>Dopo 1 settimana</th><th>Dopo 1 mese</th></tr></thead><tbody id="nn"></tbody></table><button id="np">Mostra altre 25</button></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Brutta giornata, poi risalita nella notte</h2>
+<p>Azioni che hanno perso almeno il 3% in una seduta, chiudendo almeno il 20% sotto il massimo di un anno, e che poi all'apertura erano già risalite di almeno il 3%. Qui le azioni sono 32, comprese Tesla, Coinbase e Palantir.</p>
+<p class="mut">Quante volte il prezzo era più in alto rispetto all'apertura. Tra parentesi, dopo un'apertura qualunque.</p>
+<table class="stack"><thead><tr><th>Risalita nella notte</th><th>Casi</th><th>La sera stessa</th><th>Dopo 1 settimana</th><th>Dopo 1 mese</th></tr></thead><tbody id="rr"></tbody></table>
+<p class="mut" style="margin-top:12px">Il 60% della sera stessa viene dagli anni recenti: 67% dal 2017 in poi (82 casi), 48% prima. Non è un vantaggio sicuro.</p>
+<h3>Tutti i casi, dal più recente</h3><table class="stack"><thead><tr><th>Azione</th><th>Mattina del</th><th>Giornata prima</th><th>Sotto il massimo</th><th>Nella notte</th><th>Fino alla sera</th><th>Dopo 1 settimana</th><th>Dopo 1 mese</th></tr></thead><tbody id="rn"></tbody></table><button id="rp">Mostra altri 25</button></div></section>
+<section class="band dark"><div class="in"><h2>La prova anno per anno</h2><p class="mut">Dal 2014 al 2026: a ogni 1° gennaio il programma impara solo dal passato, poi «manda avvisi» per dodici mesi. È quello che succede dal vivo.</p>
+<div class="three"><div><strong class="hot">68%</strong>azioni: metà recuperata in 398 avvisi. Un momento qualunque dà 61%. Il programma prometteva 75%: è troppo ottimista di circa 7 punti.</div><div><strong class="hot">63%</strong>crypto: metà recuperata in 1140 avvisi. Un momento qualunque dà 46%, il programma prometteva 70%.</div><div><strong>73%</strong>materie prime: metà recuperata in 85 avvisi, ma un momento qualunque dà già 70%. Il vantaggio è minimo.</div><div><strong>32%</strong>azioni nel 2020: nei grandi crolli il metodo fallisce, perché al panico ne segue altro. Discesa peggiore dopo un avviso: −45% sulle azioni, −60% sulle crypto.</div></div></div></section>
+<section class="band"><div class="in"><h2>Cosa non dicono questi numeri</h2><ul>
+<li>I titoli sono i vincitori di oggi. Chi è fallito non è in lista, quindi le percentuali sono più rosee di quelle di un'azione scelta allora.</li>
+<li>Gli orari esatti delle azioni partono dal 30 gennaio 2024: prima le fonti gratuite danno solo i prezzi giornalieri. Per le crypto partono dal 2017 (XRP 2018, Solana 2020).</li>
+<li>«1 ora» e «5 ore» delle azioni sono ore di borsa: il salto tra la chiusura e l'apertura del giorno dopo è compreso.</li>
+<li>Le materie prime sono fondi quotati a New York che ne seguono il prezzo (GLD, SLV, CPER, USO, UNG, WEAT). Quelli di petrolio, gas e grano perdono valore nel tempo per i costi di rinnovo dei contratti.</li>
+<li>Le trimestrali sono note dal 2002. Altre notizie vere, come cause, scandali o dazi, il filtro non le vede.</li>
+<li>Prezzi senza dividendi, tasse e commissioni. ASML non è nell'S&amp;P 500: è olandese, qui è la quotazione al Nasdaq.</li>
+<li>È statistica sul passato, non un consiglio di acquisto.</li></ul><p class="mut" style="margin-top:18px">Fonti: Yahoo Finance e Binance. <span id="agg"></span></p></div></section>
+<script>{
+const $=i=>document.getElementById(i),pc=x=>Math.max(0,Math.min(100,x)),row=(a,b,s)=>`<div class="sc" aria-hidden="true"><span style="left:${Math.min(a,b)}%;width:${Math.abs(a-b)}%"></span><i class="g" style="left:${b}%"></i><i class="o" style="left:${a}%"></i></div>`;
+const fo=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),fd=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'2-digit',year:'numeric'});
+const num=x=>x.toLocaleString('it-IT',{maximumSignificantDigits:5});let S,D,L=[],qt=25,ore=false,seq=0;
+const T=m=>m==null?'—':(ore?fo:fd).format(m*6e4);
+const cur=()=>S.titoli.find(x=>x.t===$('tit').value);
+function regole(){const c=cur(),v=$('reg').value,n=S.nomi[c.cr];
+ $('reg').innerHTML=Object.keys(D.ep).sort((a,b)=>{const o=Object.keys(n),[p,x]=a.split('|'),[q,y]=b.split('|');return o.indexOf(p)-o.indexOf(q)||x-y}).map(k=>{const[r,x]=k.split('|');return`<option value="${k}">almeno −${x}% in ${n[r].nome} </option>`}).join('');
+ $('reg').value=D.ep[v]?v:c.cr?'5ore|10':'1m|10'}
+function mostra(){const c=cur();$('pan').disabled=c.cl!=='azioni';if($('pan').disabled)$('pan').checked=false;const k=$('reg').value,[r,x]=k.split('|'),n=S.nomi[c.cr][r];ore=n.tf==='1h';
+ const lim=(Date.now()-15*31557600000)/6e4;L=D.ep[k].filter(e=>(!$('pan').checked||e[7])&&(!$('rec').checked||e[1]>=lim)).slice().reverse();qt=25;
+ const f=L.filter(e=>e[8]),a=f.filter(e=>e[3]).length,b=f.filter(e=>e[4]).length,R=S.regole.find(q=>q.t===c.t&&q.regola===r&&q.X==x);
+ $('sin').innerHTML=(f.length?`<b>${c.n}</b>: metà recuperata entro ${n.dopo} in <b>${a} casi su ${f.length}</b> (${Math.round(a/f.length*100)}%), tutto in ${b} (${Math.round(b/f.length*100)}%). `:'Nessun caso concluso con questi filtri. ')+(R&&R.attiva?'<span class="on">Avviso Telegram previsto</span>':'<span class="mut">Regola senza avviso: il vantaggio non basta o i casi sono pochi.</span>');
+ $('nota').textContent=ore?`Date e ore italiane, alla chiusura di ogni ora. Storico orario dal ${fd.format(new Date(c.ore+'T12:00'))}.`:c.cr?'Chiusure giornaliere.':'Prezzi alla chiusura di New York, di solito le 22:00 italiane.';
+ const sc=ore?['1 ora','1 giorno','1 settimana','1 mese']:['1 giorno','1 settimana','1 mese','3 mesi'];
+ $('sa').innerHTML=sc.map((s,j)=>{const g=L.filter(e=>e[13][j]!=='-'),y=g.length?g.filter(e=>e[13][j]==='1').length/g.length*100:0;return g.length?`<div class="h"><span>dopo ${s}</span><div class="${g.length<10?'po':''}" style="width:${Math.max(y,.5)}%"></div><span>${Math.round(y)}% (${c.su[n.tf][j]}%)</span></div>`:''}).join('');
+ $('ora').hidden=!ore;if(ore){const bar=(l,p,t,v)=>`<div class="h"><span>${l}</span><div class="${v?'po':''}" style="width:${Math.max(p,.5)}%"></div><span>${t}</span></div>`;
+  $('cu').innerHTML=(c.cr?[1,3,6,12,24,48,72,120]:[1,2,4,7,14,21,35]).filter(q=>q<=(r==='1ora'?(c.cr?24:7):999)).map(q=>{const y=f.length?f.filter(e=>e[11]!=null&&e[11]<=q).length/f.length*100:0;return bar(q+(q>1?' ore':' ora')+(c.cr?'':' di borsa'),y,Math.round(y)+'%')}).join('');
+  const m={};f.forEach(e=>{const o=m[e[12]]??=[0,0];o[1]++;if(e[3])o[0]++});$('fa').innerHTML=Object.keys(m).sort().map(q=>{const[a,b]=m[q];return bar(q,a/b*100,`${a} su ${b}`,b<10)}).join('')||'Nessun caso.'}
+ tab();dis()}
+function tab(){$('tb').innerHTML=L.slice(0,qt).map(e=>{const h=e[8]?'non in tempo':'in corso';return`<tr><td data-l="Inizio discesa">${T(e[0])}<br><small class="mut">${num(e[9])} $</small></td><td data-l="Soglia superata">${T(e[1])}</td><td data-l="Punto più basso">${T(e[2])}<br><small class="mut">${num(e[10])} $</small></td><td data-l="Metà recuperata">${e[3]?T(e[3]):h}</td><td data-l="Tutto recuperato">${e[4]?T(e[4]):h}</td><td data-l="Calo massimo">−${Math.abs(e[6]).toLocaleString('it-IT')}%</td></tr>`}).join('');$('piu').hidden=L.length<=qt}
+let P=[];
+function dis(){const s=$('gr'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;let w=D.w;const t0=ore&&L.length?Math.min(...L.map(e=>e[0]))/1440-60:w[0][0];w=w.filter(p=>p[0]>=t0);
+ const a=w[0][0],b=w[w.length-1][0],lo=Math.log(Math.min(...w.map(p=>p[1]))),hi=Math.log(Math.max(...w.map(p=>p[1]))),l=58,X=d=>l+(d-a)/(b-a)*(W-l-10),Y=v=>12+(hi-Math.log(v))/(hi-lo)*(H-44);
+ let g='';const st=hi-lo;for(let i=0;i<4;i++){const v=Math.exp(lo+st*i/3);g+=`<line x1="${l}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${v.toLocaleString('it-IT',{maximumSignificantDigits:3})} $</text>`}
+ const y0=new Date(a*864e5).getUTCFullYear()+1,y1=new Date(b*864e5).getUTCFullYear(),q=Math.max(1,Math.ceil((y1-y0+1)/(W/80)));for(let y=y0;y<=y1;y+=q){const p=X(Date.UTC(y,0,1)/864e5);if(p<W-34)g+=`<text x="${p}" y="${H-6}">${y}</text>`}
+ g+=`<path d="M${w.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+ const q2=w;P=L.map(e=>{const d=e[2]/1440;return{e,x:X(d),y:Math.max(12,Math.min(H-32,Y(e[10])))}}).filter(p=>p.x>=l&&p.x<=W);
+ const rr=P.length>150?3:5;g+=P.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rr}" fill="${p.e[3]?'var(--or)':'var(--bg)'}" stroke="${p.e[3]?'var(--bg)':'var(--ink)'}" stroke-width="1.5"/>`).join('');s.innerHTML=g}
+const tip=$('tip'),mv=ev=>{const r=$('gr').getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let m=null,d=900;for(const p of P){const q=(p.x-x)**2+(p.y-y)**2;if(q<d){d=q;m=p}}if(!m){tip.style.display='none';return}const e=m.e;tip.innerHTML=`Dal ${T(e[0])}<br>minimo ${T(e[2])}<br>calo −${Math.abs(e[6]).toLocaleString('it-IT')}%<br>${e[3]?'metà recuperata '+T(e[3]):e[8]?'non recuperato in tempo':'in corso'}`;tip.style.display='block';tip.style.left=Math.min(m.x+10,r.width-215)+'px';tip.style.top=Math.max(0,m.y-90)+'px'};
+$('gr').addEventListener('pointermove',mv);$('gr').addEventListener('pointerdown',mv);$('gr').addEventListener('pointerleave',()=>tip.style.display='none');
+let N=null,qn=10;const NR={crypto_su:'Crypto, su di almeno il 5%',crypto_giu:'Crypto, giù di almeno il 5%',azioni_giu5:'Azioni, giù di almeno il 5%, senza trimestrale',azioni_giu_utili:'Azioni, giù di almeno il 5%, dopo la trimestrale',azioni_su:'Azioni, su di almeno il 5%, senza trimestrale',azioni_su_utili:'Azioni, su di almeno il 5%, dopo la trimestrale',materie_su:'Materie prime, su di almeno il 5%'};
+const sg=x=>x==null?'in corso':(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('it-IT')+'%';
+function notti(){if(!N||!S)return;const c=cur(),l=N.notti[c.t]||[];$('nt').textContent=c.n;$('nn').innerHTML=l.slice(0,qn).map(e=>`<tr><td data-l="Mattina del">${e[0].split('-').reverse().join('/')}${e[5]?'<br><small class="mut">trimestrale</small>':''}</td><td data-l="Nella notte"><b>${sg(e[1])}</b></td><td data-l="Fino alla sera">${sg(e[2])}</td><td data-l="Dopo 1 settimana">${sg(e[3])}</td><td data-l="Dopo 1 mese">${sg(e[4])}</td></tr>`).join('')||'<tr><td colspan="5">Nessuna notte così.</td></tr>';$('np').hidden=l.length<=qn}
+$('np').onclick=()=>{qn+=25;notti()};
+fetch('dati/notte.json').then(r=>r.json()).then(n=>{N=n;$('nr').innerHTML=Object.keys(NR).filter(k=>n.regole[k]).map(k=>{const q=n.regole[k];return`<tr><td data-l="Notte">${NR[k]}</td><td data-l="Casi">${q.n}</td>${q.esiti.map(([s,a,b])=>`<td data-l="${s[0].toUpperCase()+s.slice(1)}"><b>${Math.round(a*100)}%</b> (${Math.round(b*100)}%)</td>`).join('')}</tr>`}).join('');notti()}).catch(()=>$('nr').innerHTML='<tr><td colspan="5">Non riesco a caricare le notti. Ricarica la pagina.</td></tr>');
+let VE=null,qv=10;const VN={c15:'Crypto, almeno −15% entro 5 ore',c20:'Crypto, almeno −20% entro 24 ore',c10:'Crypto, almeno −10% entro 5 ore',a10:'Azioni, almeno −10% entro 5 ore di borsa, col mercato in calo'};
+function veloci(){const l=VE.casi.filter(e=>e[1]===$('vs').value);$('vn').innerHTML=l.slice(0,qv).map(e=>`<tr><td data-l="Titolo">${e[0]}</td><td data-l="Inizio discesa">${fo.format(e[2]*6e4)}</td><td data-l="Soglia superata">${fo.format(e[3]*6e4)}</td><td data-l="Calo">${sg(e[4])}</td><td data-l="+3% toccato">${e[5]?`<b>${fo.format(e[5]*6e4)}</b>`:`non in tempo, alla fine ${sg(e[8])}`}</td><td data-l="Discesa prima del +3%">${sg(Math.min(0,e[7]))}</td></tr>`).join('');$('vp').hidden=l.length<=qv}
+$('vp').onclick=()=>{qv+=25;veloci()};$('vs').onchange=()=>{qv=10;veloci()};
+fetch('dati/veloci.json').then(r=>r.json()).then(n=>{VE=n;const p=(a,b)=>Math.round(a/b*100)+'%',C=(l,v)=>`<td data-l="${l}">${v}</td>`;
+ $('vr').innerHTML=Object.keys(VN).map(k=>{const q=n.regole[k],h=k==='a10'?[1,3,7]:[1,3,12];return'<tr>'+C('Crollo',VN[k])+C('Casi riusciti',`${q.ok} su ${q.n}`)+['Entro 1 ora','Entro 3 ore','In giornata'].map((l,i)=>C(l,p(q.entro[h[i]],q.n))).join('')+C('In tutto',`<b>${p(q.ok,q.n)}</b>`)+C('Momento qualunque',Math.round(q.norm*100)+'%')+C('Periodo recente',`${q.rec_ok} su ${q.rec_n}<br><small class="mut">${q.rec_nome}</small>`)+'</tr>'}).join('');
+ $('vs').innerHTML=Object.keys(VN).map(k=>`<option value="${k}">${VN[k]}</option>`).join('');$('vs').value='c10';veloci()}).catch(()=>$('vr').innerHTML='<tr><td colspan="8">Non riesco a caricare i rimbalzi veloci. Ricarica la pagina.</td></tr>');
+let LE=null,ql=10;const LN={s15:'Almeno −15% in 1 settimana, col mercato in forte calo',t25m:'Almeno −25% in 3 mesi, col mercato in forte calo',t25:'Almeno −25% in 3 mesi, qualunque sia il mercato'},di=s=>s.split('-').reverse().join('/');
+function lenti(){const l=LE.casi.filter(e=>e[1]===$('ls').value&&(!$('lt').value||e[0]===$('lt').value));$('ln').innerHTML=l.slice(0,ql).map(e=>`<tr><td data-l="Azione">${e[0]}</td><td data-l="Massimo">${di(e[2])}</td><td data-l="Segnale">${di(e[3])}</td><td data-l="Calo">${sg(e[4])}</td><td data-l="+3% toccato">${e[5]?`<b>${di(e[5])}</b><br><small class="mut">${e[6]===1?'alla prima seduta':'dopo '+e[6]+' sedute'}</small>`:e[6]===0?`non in 3 mesi, alla fine ${sg(e[8])}`:'in corso, ora '+sg(e[8])}</td><td data-l="Discesa prima del +3%">${sg(Math.min(0,e[7]))}</td></tr>`).join('')||'<tr><td colspan="6">Nessun caso per questa azione.</td></tr>';$('lp').hidden=l.length<=ql}
+$('lp').onclick=()=>{ql+=25;lenti()};$('ls').onchange=$('lt').onchange=()=>{ql=10;lenti()};
+fetch('dati/lenti.json').then(r=>r.json()).then(n=>{LE=n;const C=(l,v)=>`<td data-l="${l}">${v}</td>`;
+ $('lr').innerHTML=Object.keys(LN).map(k=>{const q=n.regole[k];return'<tr>'+C('Calo',LN[k])+C('Casi',q.n)+[[5,'Entro 1 settimana'],[10,'Entro 2 settimane'],[21,'Entro 1 mese'],[63,'Entro 3 mesi']].map(([h,l])=>C(l,`<b>${Math.round(q.entro[h]/q.n*100)}%</b> (${Math.round(q.norm[h]*100)}%)`)).join('')+C('Dal 2020, 3 mesi',`${q.rec_ok} su ${q.rec_n}`)+'</tr>'}).join('');
+ $('ld').textContent='Controprova su 30 aziende famose che negli anni hanno reso meno, come Intel, Ford e Pfizer. Entro 2 settimane e entro 3 mesi: '+Object.keys(LN).map(k=>{const q=n.regole[k];return`${Math.round(q.deb10/q.deb_n*100)}% e ${Math.round(q.deb/q.deb_n*100)}%`}).join('; ')+' (stesso ordine della tabella).';
+ $('ls').innerHTML=Object.keys(LN).map(k=>`<option value="${k}">${LN[k]}</option>`).join('');$('ls').value='t25';$('lt').innerHTML='<option value="">Tutte</option>'+[...new Set(n.casi.map(e=>e[0]))].sort().map(x=>`<option>${x}</option>`).join('');lenti()}).catch(()=>$('lr').innerHTML='<tr><td colspan="7">Non riesco a caricare questi casi. Ricarica la pagina.</td></tr>');
+let RI=null,qr=10;
+function risalite(){$('rn').innerHTML=RI.casi.slice(0,qr).map(e=>`<tr><td data-l="Azione">${e[0]}</td><td data-l="Mattina del">${e[1].split('-').reverse().join('/')}</td>${[['Giornata prima',2],['Sotto il massimo',3],['Nella notte',4],['Fino alla sera',5],['Dopo 1 settimana',6],['Dopo 1 mese',7]].map(([l,i])=>`<td data-l="${l}">${i===4?`<b>${sg(e[i])}</b>`:sg(e[i])}</td>`).join('')}</tr>`).join('');$('rp').hidden=RI.casi.length<=qr}
+$('rp').onclick=()=>{qr+=25;risalite()};
+fetch('dati/risalite.json').then(r=>r.json()).then(n=>{RI=n;$('rr').innerHTML=[['5','Almeno +5%'],['3','Fra +3% e +5%']].map(([k,l])=>{const q=n.fasce[k];return`<tr><td data-l="Risalita">${l}</td><td data-l="Casi">${q.n}</td>${q.esiti.map(([s,a,b])=>`<td data-l="${s[0].toUpperCase()+s.slice(1)}"><b>${Math.round(a*100)}%</b> (${Math.round(b*100)}%)</td>`).join('')}</tr>`}).join('');risalite()}).catch(()=>$('rr').innerHTML='<tr><td colspan="5">Non riesco a caricare i casi. Ricarica la pagina.</td></tr>');
+async function carica(){qn=10;notti();const me=++seq,t=$('tit').value;try{const d=await(await fetch('dati/'+t+'.json')).json();if(me!==seq)return;D=d;regole();mostra()}catch(e){$('sin').textContent='Non riesco a caricare i dati di questo titolo. Ricarica la pagina.'}}
+$('tit').onchange=carica;$('reg').onchange=mostra;$('pan').onchange=mostra;$('rec').onchange=mostra;$('piu').onclick=()=>{qt+=25;tab()};
+const ro=new ResizeObserver(()=>dis());ro.observe($('gr'));
+fetch('dati/aggiornato.json').then(r=>r.json()).then(a=>{$('agg').textContent='Dati aggiornati il '+fo.format(new Date(a.quando))+', ultima seduta di borsa '+di(a.borsa)+'. Alcune percentuali citate nei testi e la prova anno per anno sono del 28 dicembre 2026.'}).catch(()=>{});
+fetch('dati/riassunto.json').then(r=>r.json()).then(s=>{S=s;
+ $('ip').innerHTML=s.ipotesi.map(i=>`<div class="r"><div><b>${i.t}</b><small>${i.n.toLocaleString('it-IT')} casi, scadenza ${i.dopo}</small></div>${row(i.r50,i.n50)}<div>${i.r50}% contro ${i.n50}%<small>tutto recuperato: ${i.r100}%</small></div></div>`).join('');
+ const f=s.filtri;$('fil').innerHTML=[['panico','hot','Scende anche il mercato e non c\'è una trimestrale di mezzo. È il segnale che uso per gli avvisi.'],['solo','','Scende solo quel titolo, senza trimestrale: forse una notizia che il filtro non vede.'],['utili','','C\'è di mezzo la trimestrale: il calo ha un motivo e rientra meno di un giorno qualunque.']].map(([k,c,t])=>`<div><strong class="${c}">${f[k].r50}% <small class="mut">(${f[k].n50}%)</small></strong>${t}</div>`).join('');
+ const G=(n,k)=>`<optgroup label="${n}">${s.titoli.filter(x=>x.cl===k).map(x=>`<option value="${x.t}">${x.n}${k==='azioni'?' · '+x.c:''}</option>`).join('')}</optgroup>`;$('tit').innerHTML=G('Azioni','azioni')+G('Crypto','crypto')+G('Materie prime','materie');carica()}).catch(()=>$('sin').textContent='Non riesco a caricare i dati. Ricarica la pagina.');
+}</script></body></html>
