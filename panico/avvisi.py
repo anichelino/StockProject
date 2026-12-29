@@ -296,8 +296,8 @@ def tempi_nuovi():
             print("segnali delle risalite improvvise aggiornati")
         r = requests.get(URL_TEMPI.replace("tempi.json", "lampo.json"), timeout=20)
         r.raise_for_status()
-        d = dict(regole={k: {a: b for a, b in x.items() if a != "casi"} for k, x in r.json()["regole"].items()}, gruppi=r.json()["gruppi"])
-        if len(d["regole"]) == len(LA.REGOLE):
+        d = dict(regole={k: {a: b for a, b in x.items() if a != "casi"} for k, x in r.json()["regole"].items()})
+        if set(d["regole"]) == set(LA.REGOLE):
             LAMPO.write_text(json.dumps(d))
             print("risalite lampo aggiornate")
     except Exception as x:
@@ -397,57 +397,61 @@ def testo_rimbalzi(n):
 _quarti = {}        # crypto a 15 minuti, gia' scaricate per i rimbalzi veloci
 
 
-def scarica_lampo(gruppi, ora):
-    """Barre di oggi a giorni, a ore e a 15 minuti. Azioni solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
+def scarica_lampo(ora, dati):
+    """Barre di oggi e massimo dell'ultimo anno dei titoli importanti. Azioni e argento solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
     out, ny = {"1d": {}, "1h": {}, "15m": dict(_quarti)}, ora.tz_convert(NY)
+    mx = {t: float(dati[t, "1d"].High.iloc[-365:].max()) for t in E_CRYPTO if (t, "1d") in dati}
     h, oggi = ny.hour + ny.minute / 60, ny.date()
     if ny.weekday() > 4 or not 9.75 <= h < 16.6:
-        return out
-    tick = [t for t in gruppi if t not in E_CRYPTO]
-    f = lambda t, **k: yf.download(t, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k)
-    giri = [("1h", tick, dict(period="2mo", interval="1h")), ("15m", [t for t in tick if gruppi[t] == "agitate"], dict(period="5d", interval="5m"))]
-    if h >= 15.4:       # il calo di un giorno si guarda negli ultimi minuti, quando il prezzo e' quasi quello di chiusura
-        giri.append(("1d", tick, dict(period="3mo", interval="1d")))
-    for tf, tt, k in giri:
-        x, z = f(tt, **k), {}
+        return out, mx
+    tick = [t for t, g in LA.GRUPPI.items() if g != "crypto"]
+    for tf, k in (("1d", dict(period="2y", interval="1d")), ("1h", dict(period="10d", interval="1h"))):
+        x, z = yf.download(tick, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k), {}
         for _ in range(3):          # Yahoo a volte salta qualche titolo: si richiedono solo quelli
-            z.update({t: d for t in tt if t not in z and t in x.columns.get_level_values(0) and len(d := x[t][COL[:4]].dropna())})
-            if len(z) == len(tt):
+            z.update({t: d for t in tick if t not in z and t in x.columns.get_level_values(0) and len(d := x[t][COL[:4]].dropna())})
+            if len(z) == len(tick):
                 break
             time.sleep(1)
-            x = f([t for t in tt if t not in z], **k)
+            x = yf.download([t for t in tick if t not in z], group_by="ticker", auto_adjust=False, progress=False, threads=True, **k)
         for t, d in z.items():
-            if tf != "1d":
+            if tf == "1d":
+                ieri = d[d.index.date < oggi]
+                if len(ieri) > 200:
+                    mx[t] = float(ieri.Close.iloc[-251:].max())
+                # il calo di un giorno si guarda negli ultimi minuti, quando il prezzo e' quasi quello di chiusura
+                if h >= 15.4 and d.index[-1].date() == oggi:
+                    out[tf][t] = d
+            else:
                 l = d.index.tz_convert(NY)
                 d = d[(l.hour * 60 + l.minute >= 570) & (l.hour < 16)]
-            if not len(d) or (d.index[-1].date() if tf == "1d" else d.index[-1].tz_convert(NY).date()) != oggi:        # festivo o dati mancanti
-                continue
-            out[tf][t] = LA.in_quarti(d) if tf == "15m" else d
-    return out
+                if len(d) and d.index[-1].tz_convert(NY).date() == oggi:        # altrimenti e' festivo
+                    out[tf][t] = d
+    return out, mx
 
 
-def risalite_lampo(ora, stato, secco):
-    """Crolli di minuti, ore o un giorno, a ogni giro: di quanto e in quanto tempo risale di solito."""
-    b = json.loads((LAMPO if LAMPO.exists() else QUI / "lampo.json").read_text())
-    barre = scarica_lampo(b["gruppi"], ora)
+def risalite_lampo(ora, stato, secco, dati):
+    """Crolli veloci dei titoli piu' importanti, a ogni giro: di quanto e in quanto tempo risale di solito."""
+    regole = json.loads((QUI / "lampo.json").read_text())["regole"]
+    if LAMPO.exists() and set(z := json.loads(LAMPO.read_text())["regole"]) == set(regole):
+        regole = z
+    barre, mx = scarica_lampo(ora, dati)
     n, chiavi = [], {}
-    for c in LA.nuovi(barre, b["gruppi"], ora):
+    for c in LA.nuovi(barre, mx, ora):
+        # azioni: uno per titolo e per passo in una seduta. Crypto: uno ogni 24 ore
         cr = c["t"] in E_CRYPTO
-        # azioni: uno per titolo e per passo in una seduta. Crypto: uno ogni 24 ore, salvo un crollo piu' forte
-        k = f"lampo|{c['t']}|" + (c["regola"] if cr else f"{c['regola'][0]}|{ora.tz_convert(NY).date()}")
-        forti = list(LA.REGOLE)[:list(LA.REGOLE).index(c["regola"]) + 1]
-        if (cr and any(ora - pd.Timestamp(stato[q]) < pd.Timedelta(hours=24) for r in forti if (q := f"lampo|{c['t']}|{r}") in stato)) or (not cr and k in stato):
+        k = f"lampo|{c['t']}|" + ("c" if cr else f"{c['regola'][0]}|{ora.tz_convert(NY).date()}")
+        if k in stato and (not cr or ora - pd.Timestamp(stato[k]) < pd.Timedelta(hours=24)):
             continue
         n.append(c)
         chiavi[k] = ora.isoformat()
-    print(f"Risalite lampo: {', '.join(f'{len(d)} titoli a {LA.PASSO[tf]}' for tf, d in barre.items())}, {len(n)} avvisi.")
+    print(f"Crolli veloci: {', '.join(f'{len(d)} titoli a {LA.PASSO[tf]}' for tf, d in barre.items())}, {len(mx)} massimi, {len(n)} avvisi.")
 
     def utili(t):
-        if CLASSE.get(t, "azioni") != "azioni":
+        if LA.GRUPPI[t] in ("argento", "crypto"):
             return False
-        u, g = date_utili(t), ora.tz_convert(NY).date()
-        return u is not None and I.con_utili(g, {M.giorno(x) for x in u})
-    for txt in LA.testi(n, b["regole"], lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi, utili):
+        u = date_utili(t)
+        return u is not None and I.con_utili(ora.tz_convert(NY).date(), {M.giorno(x) for x in u})
+    for txt in LA.testi(n, regole, lambda t: LA.NUOVE.get(t) or NOME.get(t) or NOMI_USA.get(t, t), soldi, utili):
         print(txt) if secco else invia(txt)
     if n and not secco:
         stato.update(chiavi)
@@ -467,6 +471,8 @@ def rimbalzi_veloci(ora, stato, secco):
     n = V.nuovi(mem, barre, spy, ora)
     print(f"Rimbalzi veloci: {len(barre)} titoli controllati, {len(n)} avvisi, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
     for c in n:
+        if c["t"] in LA.GRUPPI:     # per questi avvisa risalite_lampo, con soglie piu' severe; qui il caso si segue soltanto
+            continue
         txt = V.testo(c, stat, mem, NOME.get(c["t"]) or NOMI_USA.get(c["t"], c["t"]), soldi)
         print(txt) if secco else invia(txt)
     if not secco and json.dumps(mem) != prima:
@@ -614,9 +620,9 @@ def main(modo):
     except Exception as x:      # non deve fermare il resto
         print(f"rimbalzi veloci non controllati: {type(x).__name__}: {x}")
     try:
-        risalite_lampo(ora, stato, modo == "secco")
+        risalite_lampo(ora, stato, modo == "secco", dati)
     except Exception as x:
-        print(f"risalite lampo non controllate: {type(x).__name__}: {x}")
+        print(f"crolli veloci non controllati: {type(x).__name__}: {x}")
     try:
         rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:

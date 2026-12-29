@@ -229,12 +229,30 @@ def quarti(cart, tick, ora):
     return out
 
 
-def fai_lampo(giorni, gruppo, ore, q15, simili, ora):
-    """Crolli di minuti, ore o un giorno: di quanto risale e in quanto tempo. giorni: barre a giorni di tutti i titoli."""
-    giorni = {t: T.pulisci(t, d) for t, d in giorni.items()}
-    r = LA.riassunto(giorni, ore, q15, simili, lambda t: NOMI.get(t, t), ora)
+def importanti(cart, ora):
+    """Storico a giorni e a ore delle grandi aziende che non sono fra i 43 titoli. La prima volta scarica tutto, poi aggiunge."""
+    cart.mkdir(parents=True, exist_ok=True)
+    dati, _ = I.leggi(cart)
+    for passo, tutto, poco in (("1d", "max", "2y"), ("1h", "730d", "60d")):
+        for periodo, T in ((tutto, [t for t in LA.NUOVE if (t, passo) not in dati]), (poco, [t for t in LA.NUOVE if (t, passo) in dati])):
+            for k, d in (chiuse(yahoo(T, periodo, passo), ora) if T else {}).items():
+                if k in dati:
+                    u = I.unisci(dati[k], d)
+                    if len(u) < len(dati[k]) - 5:
+                        continue
+                    d = u
+                elif len(d) < 2000:
+                    raise ValueError(f"{k}: storico incompleto, {len(d)} barre")
+                dati[k] = d
+    I.scrivi(cart, dati, {})
+    return dati
+
+
+def fai_lampo(giorni, ore, q15, ora):
+    """Crolli veloci dei titoli piu' importanti: di quanto risale e in quanto tempo."""
+    r = LA.riassunto({t: T.pulisci(t, d) for t, d in giorni.items()}, ore, q15, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t), ora)
     if len(r["regole"]) != len(LA.REGOLE):
-        raise ValueError(f"risalite lampo: {len(r['regole'])} regole su {len(LA.REGOLE)}")
+        raise ValueError(f"crolli veloci: {len(r['regole'])} regole su {len(LA.REGOLE)}")
     return r
 
 
@@ -315,7 +333,7 @@ def controlla_json(nuovi, cart):
     """Meglio la dashboard di ieri che una sbagliata: i casi passati non possono sparire."""
     conta = {"scatti": lambda d: sum(c[0] for g in d["durata"].values() for r in g for c in r),
              "veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "tempi": lambda d: sum(n for t in d["titoli"].values() for g in t["tab"].values() for f in g.values() for _, n in f),
-             "lampo": lambda d: sum(r["n"] for r in d["regole"].values()), "notte": lambda d: sum(map(len, d["notti"].values())),
+             "lampo": lambda d: sum(r["n"] for r in d["regole"].values()) if set(d["regole"]) == set(LA.REGOLE) else 0, "notte": lambda d: sum(map(len, d["notti"].values())),
              "riassunto": lambda d: sum(r["n"] for r in d["regole"])}
     for k, f in conta.items():
         p = cart / f"{k}.json"
@@ -335,10 +353,13 @@ def main(archivio, storico):
     out["risalite"] = fai_risalite(g, ora)
     out["tempi"] = fai_tempi(*(tg := tutti_i_giorni(g, archivio, ora)), ora)
     out["scatti"] = fai_scatti(*tg, fai_vix(storico / "azioni", ora), ora)
-    dati27, _ = I.leggi(archivio)
-    borsa = [t for t in tg[0] if t not in E_CRYPTO]
-    out["lampo"] = fai_lampo(*tg, {t: az[t, "1h"] if (t, "1h") in az else dati27[t, "1h"] for t in borsa}, {**quarti(storico / "minuti", borsa, ora), **cr},
-                             {t: x["simili"] for t, x in out["scatti"]["titoli"].items()}, ora)
+    dati27, altre = I.leggi(archivio)[0], importanti(storico / "importanti", ora)
+    ore = {**{t: d for (t, p), d in dati27.items() if p == "1h"}, **{t: d for (t, p), d in az.items() if p == "1h"}, **{t: altre[t, "1h"] for t in LA.NUOVE if (t, "1h") in altre}}
+    out["lampo"] = fai_lampo({**tg[0], **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, {t: d for t, d in ore.items() if LA.GRUPPI.get(t, "crypto") != "crypto"}, cr, ora)
+    try:        # non si usano ancora: si conservano perche' Yahoo li cancella dopo 60 giorni
+        print("Azioni a 15 minuti conservate:", len(quarti(storico / "minuti", sorted({t for t, x in LA.GRUPPI.items() if x != "crypto"} | set(AZ)), ora)))
+    except Exception as x:
+        print(f"15 minuti non conservati: {type(x).__name__}: {x}")
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
         raise ValueError(f"l'archivio dei 27 titoli e' fermo al {fino}")
