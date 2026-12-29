@@ -202,7 +202,8 @@ def nuovi(mem, barre, segn):
 
 
 def giorni(n, cr):
-    return ("1 giorno" if n == 1 else f"{n} giorni") + ("" if cr else " di borsa")
+    n = n if cr else round(n * 7 / 5) if n >= 5 else n       # da sedute a giorni di calendario
+    return "1 giorno" if n == 1 else f"{n} giorni"
 
 
 def testi(n, prova, mem, nome, soldi, per_messaggio=5):
@@ -210,18 +211,17 @@ def testi(n, prova, mem, nome, soldi, per_messaggio=5):
     out, tit = [], list(dict.fromkeys(c["t"] for c in n))
     dt = lambda s: f"{s[8:10]}/{s[5:7]}"
     for k in range(0, len(tit), per_messaggio):
-        r = ["\U0001F553 QUANTO TEMPO PER RISALIRE"]
+        r = ["\U0001F553 RISALITA DEL 3% QUASI CERTA NEL TEMPO"]
         for t in tit[k:k + per_messaggio]:
             cr = t.endswith("-USD")
             for c in [c for c in n if c["t"] == t]:
                 s, G = c["s"], c["G"]
-                r += ["", f"{nome(t)}: {c['calo']:.1f}% dal massimo del {dt(c['inizio'])}, ora {soldi(c['prezzo'])}",
-                      f"Obiettivo +{G}% = {soldi(c['prezzo'] * (1 + G / 100))}. Nei cali passati di almeno {s['X']}% in {FINESTRE[s['f']][0]}:",
-                      f"- meta' delle volte entro {giorni(s['tipico'], cr)}",
-                      f"- 8 volte su 10 entro {TESTO[s['p80']]}",
-                      f"- quasi sempre entro {TESTO[s['passo']]}: {s['ok']} su {s['n']}" + (f" (dal {RECENTE}: {s['rec_ok']} su {s['rec_n']})" if s["rec_n"] else f" (nessun caso dal {RECENTE})"),
-                      f"- partendo da un giorno qualunque, nello stesso tempo: {s['qual'] * 100:.0f}%",
-                      f"- prima e' sceso di un altro {abs(s['sotto']):.0f}% (tipico), oltre il {abs(s['sotto10']):.0f}% in un caso su 10"]
+                gg = (pd.Timestamp(c["scatto"]) - pd.Timestamp(c["inizio"])).days
+                r += ["", f"▶ {nome(t)}: sceso del {abs(c['calo']):.0f}% in {gg} giorni. Ora {soldi(c['prezzo'])}.",
+                      f"\U0001F4C8 DI QUANTO: +{G}%, cioe' {soldi(c['prezzo'] * (1 + G / 100))}",
+                      f"⏱ IN QUANTO TEMPO: di solito {giorni(s['tipico'], cr)}, 8 volte su 10 entro {TESTO[s['p80']]}, quasi sempre entro {TESTO[s['passo']]}",
+                      f"Casi simili (almeno -{s['X']}% in {FINESTRE[s['f']][0]}): {s['ok']} riusciti su {s['n']}" + (f", dal {RECENTE} {s['rec_ok']} su {s['rec_n']}" if s["rec_n"] else f", nessuno dal {RECENTE}") + f". Partendo da un giorno qualunque: {s['qual'] * 100:.0f} su 100.",
+                      f"⚠ Prima e' sceso di solito di un altro {abs(s['sotto']):.0f}%, in un caso su 10 di oltre il {abs(s['sotto10']):.0f}%"]
         r.append("")
         for G in GUADAGNI:
             if any(c["G"] == G and c["t"] in tit[k:k + per_messaggio] for c in n):

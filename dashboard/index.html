@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Cali da panico</title>
+<title>Dopo un crollo: di quanto risale e quando</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#f1f2f4);--mut:light-dark(#55585e,#a5a9b0);--line:light-dark(#c3c6cb,#3a3d42);--or:#ff4f00;--slab:light-dark(#111214,#000);--field:light-dark(#fff,#1f2124)}
@@ -22,35 +22,54 @@ label{font-size:14px;display:grid;gap:4px;flex:1 1 220px}select{font:inherit;col
 .ctl{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0;align-items:end}.ck{display:flex;flex:0 1 auto;align-items:center;min-height:44px;gap:8px;font-size:15px}.ck input{width:20px;height:20px;accent-color:var(--or)}
 :focus-visible{outline:3px solid var(--or);outline-offset:2px}
 .fig{position:relative;margin:14px 0}svg{display:block;width:100%;height:320px}svg text{fill:var(--mut);font:13px Geist,sans-serif}
-#tip{position:absolute;pointer-events:none;background:var(--slab);color:#fff;padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.4;display:none;max-width:240px}
+#tip,.tip{position:absolute;pointer-events:none;background:var(--slab);color:#fff;padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.4;display:none;max-width:240px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--mut);text-align:left}td,th{padding:9px 14px 9px 0;border-top:1px solid var(--line);vertical-align:top}thead th{border:0}
 button{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--ink);background:none;color:inherit;margin-top:14px;cursor:pointer}
 .on{display:inline-block;background:var(--or);color:#111214;border-radius:4px;padding:0 7px;font-size:13px;font-weight:500}
 h3{font-weight:500;font-size:22px;margin:26px 0 10px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px 48px;margin-bottom:18px}
 .h{display:grid;grid-template-columns:8rem minmax(0,1fr) 6.5rem;gap:12px;align-items:center;font-size:14px;padding:3px 0;font-variant-numeric:tabular-nums}.h div{height:12px;background:var(--or);border-radius:0 4px 4px 0;min-width:1px}.h div.po{background:none;border:1.5px solid var(--mut)}
 li{margin-bottom:8px;max-width:75ch}ul{padding-left:20px;margin:0}
-@media(max-width:700px){.r{grid-template-columns:minmax(0,1fr)}svg{height:240px}
+summary{cursor:pointer;font-weight:500;font-size:19px;min-height:44px;display:flex;align-items:center;border-block:1px solid var(--line);padding:12px 0}summary::before{content:"+";width:1.4em;font-size:24px;color:var(--or)}details[open] summary::before{content:"−"}
+.tre{margin:22px 0 8px;border-block:1px solid var(--line);padding:20px 0}.tre strong{font-size:clamp(34px,4.5vw,46px)}.tre span{display:block;font-weight:500}.tre small{color:var(--mut)}
+.heat td,.heat th{padding:0;border:0}.heat{border-collapse:separate;border-spacing:2px;min-width:640px}.heat thead th{padding:0 0 6px 8px;font-size:13px}.heat tbody th{font-size:16px;color:var(--ink);padding-right:12px;white-space:nowrap}.heat td{height:44px;padding:0 8px;vertical-align:middle;border-radius:4px;white-space:nowrap}
+.lk{border:0;padding:0;margin:0;min-height:0;text-decoration:underline;text-underline-offset:3px;text-align:left}.heat tbody th{vertical-align:middle}
+@media(max-width:700px){.heat{min-width:560px}.r{grid-template-columns:minmax(0,1fr)}svg{height:240px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 9em}.stack td::before{content:attr(data-l);float:left;width:8.5em;margin-left:-9em;color:var(--mut)}}
 </style></head><body>
-<header class="band"><div class="in"><h1>Dopo un crollo, il rimbalzo c'è spesso. Non sempre.</h1>
-<p>Ho controllato 27 titoli su tutto lo storico disponibile. Per ogni calo: ha recuperato almeno metà di quanto aveva perso, entro la scadenza? Il confronto giusto è con un giorno qualunque, perché un'azione che cresce da anni risale comunque. Gli ultimi 15 anni contano quattro volte più di quelli prima.</p>
-<div class="key"><span><i class="o"></i>Dopo il calo</span><span><i class="g"></i>Stesso rialzo partendo da un momento qualunque</span></div><div id="ip"></div></div></header>
-<section class="band" style="padding-top:0"><div class="in"><h2>Quanto deve scendere prima di una risalita importante</h2>
-<p><b>Meglio un calo forte e veloce di uno lento.</b> Uno stesso calo fatto in 1-4 settimane è stato seguito da una risalita improvvisa molto più spesso di quello trascinato per mesi. E per le azioni conta la paura generale: senza, il vantaggio quasi sparisce.</p>
-<p>«Importante» è su misura per ogni titolo: un rialzo che negli ultimi 15 anni è arrivato entro 2 settimane partendo da circa 1 giorno su 10. Coca-Cola +5%, Apple +10%, Tesla e le crypto +15%. Gli ultimi 15 anni pesano dieci volte più dei precedenti.</p>
+<header class="band"><div class="in"><h1>Dopo un crollo: di quanto risale e in quanto tempo</h1>
+<p>Scegli un titolo. Vedi cosa ha fatto il prezzo dopo i cali simili del passato. I tempi sono in giorni di calendario. «Di solito» vuol dire nella metà dei casi.</p></div></header>
+<section class="band" style="padding-top:0"><div class="in">
+<div class="ctl" style="margin-top:0"><label>Titolo<select id="xs"></select></label><label>Quando<select id="xk"><option value="n">In qualsiasi momento</option><option value="p">Solo con paura alta sui mercati (VIX sopra 30)</option></select></label></div>
+<p id="xf" style="font-size:19px" aria-live="polite">Carico i dati…</p>
+<div class="three tre" id="x3"></div>
+<h3>Il percorso del prezzo, giorno per giorno</h3>
+<p class="mut">Lo zero è il prezzo quando arriva l'avviso. A sinistra la discesa, a destra quello che è successo dopo. La linea è il caso di mezzo; nella fascia sta la metà dei casi.</p>
+<div class="fig"><svg id="xl" role="img" aria-label="Percorso tipico del prezzo prima e dopo il segnale"></svg><div class="tip" id="xm"></div></div>
+<div class="key"><span><i style="background:var(--ink)"></i>Discesa</span><span><i class="o"></i>Dopo l'avviso</span><span><i style="background:color-mix(in srgb,var(--or) 25%,var(--bg))"></i>Metà dei casi</span></div>
+<h3>Quante volte ci è arrivato, e quando</h3>
+<p class="mut">Ogni riga è una risalita, ogni colonna il tempo passato dall'avviso. «7 su 10» vuol dire che in 7 casi su 10 il prezzo ha toccato quella risalita entro quel tempo. Più il colore è forte, più è successo spesso. Sul telefono scorri la tabella di lato.</p>
+<div class="scroll"><table class="heat"><thead id="xgh"></thead><tbody id="xgb"></tbody></table></div>
+<label class="ck" style="margin-top:8px"><input type="checkbox" id="xo">Mostra invece un giorno qualunque, senza nessun calo</label>
+<p class="mut" id="xn"></p>
+<h3>Tutte le volte che è successo</h3>
+<table class="stack"><thead><tr><th>Inizio della discesa</th><th>Avviso</th><th>Quanto era sceso</th><th>Risalita</th><th>In quanto tempo</th><th>Punto più basso in 2 settimane</th></tr></thead><tbody id="xc"></tbody></table><button id="xb">Mostra altri 25</button>
+<h2 style="margin-top:52px">Tutti i titoli in breve</h2>
+<p>Tutti e 43 hanno l'avviso Telegram. La risalita cercata è su misura: importante per quel titolo, cioè rara in un giorno qualunque. Tocca un nome per vedere i suoi grafici.</p>
+<table class="stack"><thead><tr><th>Titolo</th><th>Quando scende di</th><th>Nel mese dopo risale di solito fino a</th><th>Risalita cercata</th><th>Arriva di solito in</th><th>Entro 1 mese</th><th>Giorno qualunque</th></tr></thead><tbody id="xt"></tbody></table>
+<p class="mut" style="margin-top:12px">Per ogni titolo ho tenuto il segnale andato meglio, quindi questi numeri sono un po' ottimisti. La prova qui sotto dice quanto reggono.</p>
+<h2 style="margin-top:52px">Meglio un calo forte e veloce di uno lento</h2>
 <div class="ctl"><label>Gruppo<select id="xg"><option value="azioni">Azioni</option><option value="crypto">Crypto</option><option value="materie">Materie prime</option></select></label></div>
 <p class="mut">Quante volte la risalita importante è arrivata entro 2 settimane, secondo quanto è sceso il prezzo e da quanto tempo scende, dal massimo di un anno. Tra parentesi, di solito per gli stessi titoli. In evidenza da una volta e mezza il solito in su.</p>
 <div class="scroll"><table><thead id="xh"></thead><tbody id="xd"></tbody></table></div>
 <h3>Paura e risalite: la prova anno per anno</h3>
 <p>Dal 2004: ogni anno scelgo i segnali coi soli dati di prima e guardo com'è andata. Il VIX misura la paura sui mercati: sopra 30 è alta. <span id="xv"></span></p>
 <table class="stack"><thead><tr><th>Titoli</th><th>VIX sotto 20</th><th>VIX 20-30</th><th>VIX sopra 30</th><th>Di solito</th></tr></thead><tbody id="xp"></tbody></table>
-<h3>I segnali, titolo per titolo</h3>
-<p>Tutti e 43 i titoli hanno l'avviso Telegram. Le azioni e le materie prime ne hanno due: uno che vale sempre e uno che vale solo con VIX sopra 30.</p>
-<div class="ctl"><label>Segnale<select id="xk"><option value="n">Vale sempre</option><option value="p">Solo con VIX sopra 30</option></select></label></div>
-<table class="stack"><thead><tr><th>Titolo</th><th>Dopo un calo di</th><th>Risalita</th><th>Entro 1 settimana</th><th>2 settimane</th><th>1 mese</th><th>3 mesi</th><th>Dal 2012, 2 settimane</th><th>Scende altrettanto</th></tr></thead><tbody id="xt"></tbody></table>
-<p class="mut" style="margin-top:12px">Tra parentesi, partendo da un giorno qualunque. «Scende altrettanto»: quante volte, nelle stesse 2 settimane, ha perso la stessa percentuale. Queste quote sono un po' ottimiste, perché per ogni titolo ho tenuto il segnale migliore: per sapere quanto reggono guarda la prova anno per anno.</p>
-<h3>Tutti i casi, con le date</h3><div class="ctl"><label>Titolo<select id="xs"></select></label></div>
-<table class="stack"><thead><tr><th>Massimo</th><th>Segnale</th><th>Calo</th><th>Risalita toccata</th><th>Tempo</th><th>Punto più basso in 2 settimane</th></tr></thead><tbody id="xc"></tbody></table><button id="xb">Mostra altri 25</button></div></section>
+</div></section>
+<section class="band" style="padding-block:0"><div class="in"><details id="altri"><summary>Altri studi: tempi quasi certi, rimbalzi in poche ore, notti, tutti i cali</summary></details></div></section>
+<div id="extra" hidden>
+<section class="band"><div class="in"><h2>Quante volte recupera metà del calo</h2>
+<p>27 titoli, tutto lo storico. Per ogni calo: ha recuperato almeno metà di quanto aveva perso, entro la scadenza? Il confronto è con un giorno qualunque.</p>
+<div class="key"><span><i class="o"></i>Dopo il calo</span><span><i class="g"></i>Stesso rialzo partendo da un momento qualunque</span></div><div id="ip"></div></div></section>
 <section class="band" style="padding-top:0"><div class="in"><h2>Quanto tempo serve per risalire</h2>
 <p>Il calo può durare giorni o mesi. Per ogni titolo ho provato 55 tipi di calo (da −3% a −60%, in una settimana fino a un anno) e tengo quello dopo il quale la risalita è diventata quasi certa nel tempo più breve. Il tempo parte dall'apertura del giorno dopo il segnale.</p>
 <div class="ctl"><label>Risalita cercata<select id="tg"><option value="3">+3%</option><option value="10">+10%</option></select></label><label>Gruppo<select id="tq"><option value="">Tutti</option><option value="azioni">Azioni</option><option value="crypto">Crypto</option><option value="materie">Materie prime</option></select></label></div>
@@ -109,6 +128,7 @@ li{margin-bottom:8px;max-width:75ch}ul{padding-left:20px;margin:0}
 <h3>Tutti i casi, dal più recente</h3><table class="stack"><thead><tr><th>Azione</th><th>Mattina del</th><th>Giornata prima</th><th>Sotto il massimo</th><th>Nella notte</th><th>Fino alla sera</th><th>Dopo 1 settimana</th><th>Dopo 1 mese</th></tr></thead><tbody id="rn"></tbody></table><button id="rp">Mostra altri 25</button></div></section>
 <section class="band dark"><div class="in"><h2>La prova anno per anno</h2><p class="mut">Dal 2014 al 2026: a ogni 1° gennaio il programma impara solo dal passato, poi «manda avvisi» per dodici mesi. È quello che succede dal vivo.</p>
 <div class="three"><div><strong class="hot">68%</strong>azioni: metà recuperata in 398 avvisi. Un momento qualunque dà 61%. Il programma prometteva 75%: è troppo ottimista di circa 7 punti.</div><div><strong class="hot">63%</strong>crypto: metà recuperata in 1140 avvisi. Un momento qualunque dà 46%, il programma prometteva 70%.</div><div><strong>73%</strong>materie prime: metà recuperata in 85 avvisi, ma un momento qualunque dà già 70%. Il vantaggio è minimo.</div><div><strong>32%</strong>azioni nel 2020: nei grandi crolli il metodo fallisce, perché al panico ne segue altro. Discesa peggiore dopo un avviso: −45% sulle azioni, −60% sulle crypto.</div></div></div></section>
+</div>
 <section class="band"><div class="in"><h2>Cosa non dicono questi numeri</h2><ul>
 <li>I titoli sono i vincitori di oggi. Chi è fallito non è in lista, quindi le percentuali sono più rosee di quelle di un'azione scelta allora.</li>
 <li>Gli orari esatti delle azioni partono dal 30 gennaio 2024: prima le fonti gratuite danno solo i prezzi giornalieri. Per le crypto partono dal 2017 (XRP 2018, Solana 2020).</li>
@@ -181,16 +201,38 @@ $('tb2').onclick=()=>{qc+=25;cas()};$('tg').onchange=$('tq').onchange=tempi;$('t
 fetch('dati/tempi.json').then(r=>r.json()).then(n=>{TE=n;const p=n.prova.tutti,z=k=>`${Math.round(p[k].ok/p[k].n*100)}% (giorno qualunque ${Math.round(p[k].qual*100)}%)`;
  $('tp').innerHTML=`<b>Quanto regge davvero.</b> Prova anno per anno dal 2005: segnale e tempo scelti solo coi dati di prima, poi verificati. Azioni: +3% arrivato in tempo nel ${z('azioni|3')}, +10% nel ${z('azioni|10')}. Crypto: ${z('crypto|3')} e ${z('crypto|10')}. Materie prime, solo +3%: ${z('materie|3')}, quindi nessun vantaggio. Il calo accorcia l'attesa tipica, ma gran parte della certezza viene dal tempo che passa.`;
  $('tt').innerHTML=[['azioni','Azioni'],['crypto','Crypto'],['materie','Materie prime']].map(([k,l])=>`<optgroup label="${l}">${Object.entries(n.titoli).filter(([,x])=>x.gr===k).sort((a,b)=>a[1].nome.localeCompare(b[1].nome)).map(([t,x])=>`<option value="${t}">${x.nome}</option>`).join('')}</optgroup>`).join('');tempi()}).catch(()=>$('tr').innerHTML='<tr><td colspan="8">Non riesco a caricare i tempi. Ricarica la pagina.</td></tr>');
-let XE=null,qx=10;const xq=(a,n)=>a[1]?`<b>${Math.round(a[0]/a[1]*100)}%</b> (${Math.round(n*100)}%)`:'—';
-function xd(){const f=XE.fasce_calo;$('xh').innerHTML='<tr><th>Calo dal massimo</th>'+XE.fasce_durata.map(x=>`<th>sceso in ${x.replace('fino a ','')}${x.startsWith('fino')?' o meno':''}</th>`).join('')+'</tr>';
+let XE=null,qx=10,XP=null;
+const su=([a,n])=>{if(!n)return'—';const x=Math.round(a/n*10);return a===0?'0 su 10':a===n?'10 su 10':x<1?'meno di 1 su 10':Math.min(x,9)+' su 10'},
+ tm=g=>g==null?'più di 1 anno':g<=1?'1 giorno':g<14?g+' giorni':g<60?Math.round(g/7)+' settimane':g<350?Math.round(g/30.4)+' mesi':'1 anno',pi=x=>(x>0?'+':x<0?'−':'')+Math.abs(Math.round(x))+'%';
+function xd(){const f=XE.fasce_calo;$('xh').innerHTML='<tr><th>Calo dal massimo</th>'+XE.fasce_durata.map(x=>`<th>${x.replace('fino a ','')}${x.startsWith('fino')?' o meno':''}</th>`).join('')+'</tr>';
  $('xd').innerHTML=XE.durata[$('xg').value].map((r,i)=>`<tr><td>${f[i][1]===100?'oltre −40%':`da −${f[i][0]}% a −${f[i][1]}%`}</td>${r.map(([n,a,b])=>{if(a==null)return'<td>—</td>';const v=Math.round(a*100)+'%';return`<td>${a>=1.5*b?`<span class="on">${v}</span>`:v} <small class="mut">(${Math.round(b*100)}%)</small></td>`}).join('')}</tr>`).join('')}
-function xt(){const k=$('xk').value,C=(l,v)=>`<td data-l="${l}">${v}</td>`;$('xt').innerHTML=Object.values(XE.titoli).filter(x=>x.s[k]).sort((a,b)=>{const z=x=>x.s[k].entro[1][0]/x.s[k].entro[1][1]/x.s[k].norm[1];return z(b)-z(a)}).map(x=>{const s=x.s[k];return'<tr>'+C('Titolo',`<b>${x.nome}</b>`)+C('Dopo un calo di',`almeno −${s.X}% in ${XE.finestre[s.f]}`)+C('Risalita',`+${x.G}%`)+['1 settimana','2 settimane','1 mese','3 mesi'].map((l,j)=>C(l,xq(s.entro[j],s.norm[j]))).join('')+C('Dal 2012',`${s.rec[0]} su ${s.rec[1]}`)+C('Scende pure',`${s.giu[0]} su ${s.giu[1]}`)+'</tr>'}).join('');xc()}
-function xc(){const x=XE.titoli[$('xs').value],l=x.casi[$('xk').value]||[];$('xc').innerHTML=l.slice(0,qx).map(e=>`<tr><td data-l="Massimo">${di(e[0])}</td><td data-l="Segnale">${di(e[1])}</td><td data-l="Calo">${sg(e[2])}</td><td data-l="Risalita">${e[3]?`<b>+${x.G}%</b> il ${di(e[3])}`:e[4]===0?'no, non entro 3 mesi':'non ancora'}</td><td data-l="Tempo">${e[4]?gn(e[4])+(x.gr==='crypto'?'':' di borsa'):'—'}</td><td data-l="Più basso">${e[5]==null?'in corso':sg(Math.min(0,e[5]))}</td></tr>`).join('')||'<tr><td colspan="6">Le crypto hanno solo il segnale che vale sempre.</td></tr>';$('xb').hidden=l.length<=qx}
-$('xb').onclick=()=>{qx+=25;xc()};$('xg').onchange=xd;$('xk').onchange=()=>{qx=10;xt()};$('xs').onchange=()=>{qx=10;xc()};
-fetch('dati/scatti.json').then(r=>r.json()).then(n=>{XE=n;const N=[['calme','Azioni calme','Coca-Cola, Visa, Walmart'],['medie','Azioni medie','Apple, Microsoft, Amazon'],['agitate','Azioni agitate','Tesla, Nvidia, Coinbase'],['materie','Materie prime','oro, petrolio, gas'],['crypto','Crypto','Bitcoin, Ethereum, Solana']],p=n.prova,c=q=>q?`<b>${Math.round(q.ok/q.n*100)}%</b><br><small class="mut">${q.ok} su ${q.n}${q.n<30?', pochi casi':''}</small>`:'—';
+const xx=()=>XE.titoli[$('xs').value],xs=()=>xx().s[$('xk').value]||xx().s.n;
+function xa(){const x=xx(),C=x.gr==='crypto',o=$('xk').options[1];o.disabled=C||!x.s.p;if(o.disabled)$('xk').value='n';qx=10;const s=xs(),d=s.dopo,k=$('xk').value;
+ const t=XE.livelli.map((v,i)=>[v,d.attesa[i][0]]).filter(([v,g])=>g!=null&&v!==x.G).slice(0,4);
+ $('xf').innerHTML=`Quando <b>${x.nome}</b> è sceso di almeno <b>${s.X}% in ${XE.finestre[s.f]}</b>${k==='p'?', con paura alta sui mercati':''} (${d.n} volte):`;
+ $('x3').innerHTML=`<div><span>Di quanto è risalito</span><strong class="hot">${sg(d.alto)}</strong><small>Punto più alto nel mese dopo, di solito. Nella metà dei casi fra ${pi(d.alto25)} e ${pi(d.alto75)}. A fine mese era a ${sg(d.fine)}.</small></div>
+ <div><span>In quanto tempo</span><strong>${tm(d.mezzo)}</strong><small>per toccare +${x.G}%, di solito. ${t.length?'Le altre risalite: '+t.map(([v,g])=>`+${v}% in ${tm(g)}`).join(', ')+'.':''}</small></div>
+ <div><span>Quanto è sceso ancora</span><strong>${sg(Math.min(0,d.basso))}</strong><small>Punto più basso nello stesso mese, di solito. Il rischio di entrare troppo presto.</small></div>`;xl();xgr();xc()}
+function xl(){const v=$('xl'),W=v.clientWidth,H=v.clientHeight;if(!W||!XE)return;const d=xs().dopo,[a,m,b]=d.percorso;if(!m){v.innerHTML='';return}const n=m.length,p=d.prima,cr=xx().gr==='crypto',L=52,lo=Math.min(...a,0),hi=Math.max(...b,0),
+ X=i=>L+i/(n-1)*(W-L-8),Y=q=>14+(hi-q)/(hi-lo)*(H-48),pt=(z,f,t)=>z.slice(f,t).map((q,i)=>X(i+f).toFixed(1)+' '+Y(q).toFixed(1)),st=[5,10,20,25,50].find(q=>(hi-lo)/q<=6)||100;let g='';
+ for(let q=Math.ceil(lo/st)*st;q<=hi;q+=st)g+=`<line x1="${L}" x2="${W}" y1="${Y(q)}" y2="${Y(q)}" stroke="${q===0?'var(--ink)':'var(--line)'}"/><text x="0" y="${Y(q)+4}">${q===0?'0':pi(q)}</text>`;
+ const tk=(cr?[[7,'1 settimana'],[30,'1 mese'],[60,'2 mesi'],[90,'3 mesi']]:[[5,'1 settimana'],[21,'1 mese'],[42,'2 mesi'],[63,'3 mesi']]).filter(([q])=>X(p+q)-X(p)>(q<10?52:0));
+ g+=`<path d="M${pt(b,p,n).join('L')}L${pt(a,p,n).reverse().join('L')}Z" fill="var(--or)" opacity=".22"/><line x1="${X(p)}" x2="${X(p)}" y1="8" y2="${H-26}" stroke="var(--ink)" stroke-dasharray="3 4"/><text x="${X(p)+6}" y="18">avviso</text>`+tk.map(([q,l])=>`<text x="${X(p+q)}" y="${H-6}" text-anchor="${q>=63?'end':'middle'}">${W>620?'dopo '+l:l}</text>`).join('');
+ g+=`<path d="M${pt(m,0,p+1).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="M${pt(m,p,n).join('L')}" fill="none" stroke="var(--or)" stroke-width="3" stroke-linejoin="round"/><line id="xz" y1="8" y2="${H-26}" stroke="var(--mut)" visibility="hidden"/>`;v.innerHTML=g;XP={a,m,b,n,p,L,W,X,cr}}
+$('xl').onpointermove=$('xl').onpointerdown=e=>{if(!XP)return;const r=$('xl').getBoundingClientRect(),i=Math.max(0,Math.min(XP.n-1,Math.round((e.clientX-r.left-XP.L)/(XP.W-XP.L-8)*(XP.n-1)))),k=i-XP.p,z=$('xz'),q=$('xm'),g=XP.cr?Math.abs(k):Math.round(Math.abs(k)*7/5);z.setAttribute('x1',XP.X(i));z.setAttribute('x2',XP.X(i));z.setAttribute('visibility','visible');
+ q.innerHTML=`<b>${k===0?'Il giorno dell\'avviso':`${tm(g)} ${k<0?'prima':'dopo'}`}</b><br>di solito ${sg(XP.m[i])}<br>metà dei casi fra ${sg(XP.a[i])} e ${sg(XP.b[i])}`;q.style.display='block';q.style.left=Math.max(0,Math.min(XP.X(i)+12,r.width-215))+'px';q.style.top='10px'};
+$('xl').onpointerleave=()=>{$('xm').style.display='none';const z=$('xz');z&&z.setAttribute('visibility','hidden')};
+function xgr(){const x=xx(),s=xs(),q=$('xo').checked;$('xgh').innerHTML='<tr><th>Risalita</th>'+XE.tempi.map(t=>`<th>entro ${t}</th>`).join('')+'</tr>';
+ $('xgb').innerHTML=XE.livelli.map((l,i)=>`<tr><th scope="row">+${l}%</th>${XE.tempi.map((t,j)=>{const c=q?(x.solita[i][j]==null?[0,0]:[x.solita[i][j],1]):s.dopo.griglia[i][j],r=c[1]?c[0]/c[1]:0;return`<td style="background:color-mix(in srgb,var(--or) ${Math.round(r*68)}%,var(--field))" title="${q?Math.round(r*100)+'%':c[0]+' casi su '+c[1]}">${su(c)}</td>`}).join('')}</tr>`).join('');
+ $('xn').textContent=q?`Così va ${x.nome} partendo da un giorno a caso: è il confronto da battere.`:`Contato su ${s.dopo.griglia[0][0][1]} casi. Per capire se il calo conta davvero, confronta con un giorno qualunque.`}
+function xt(){const C=(l,v)=>`<td data-l="${l}">${v}</td>`;$('xt').innerHTML=Object.entries(XE.titoli).sort(([,a],[,b])=>b.s.n.dopo.alto-a.s.n.dopo.alto).map(([t,x])=>{const s=x.s.n;return'<tr>'+C('Titolo',`<button class="lk" data-t="${t}">${x.nome}</button>`)+C('Quando scende di',`${s.X}% in ${XE.finestre[s.f]}`)+C('Risale fino a',`<b>${sg(s.dopo.alto)}</b>`)+C('Cercata',`+${x.G}%`)+C('Arriva in',tm(s.dopo.mezzo))+C('Entro 1 mese',su(s.entro[2]))+C('Qualunque',su([s.norm[2],1]))+'</tr>'}).join('')}
+$('xt').onclick=e=>{const t=e.target.dataset.t;if(t){$('xs').value=t;xa();$('xs').scrollIntoView({block:'center'})}};
+function xc(){const x=xx(),l=x.casi[$('xk').value]||[];$('xc').innerHTML=l.slice(0,qx).map(e=>`<tr><td data-l="Inizio">${di(e[0])}</td><td data-l="Avviso">${di(e[1])}</td><td data-l="Sceso">${sg(e[2])}</td><td data-l="Risalita">${e[3]?`<b>+${x.G}%</b> il ${di(e[3])}`:e[4]===0?`+${x.G}% non arrivato in 3 mesi`:'non ancora'}</td><td data-l="Tempo">${e[3]?tm(Math.max(1,Math.round((new Date(e[3])-new Date(e[1]))/864e5))):'—'}</td><td data-l="Più basso">${e[5]==null?'in corso':sg(Math.min(0,e[5]))}</td></tr>`).join('');$('xb').hidden=l.length<=qx}
+$('xb').onclick=()=>{qx+=25;xc()};$('xg').onchange=xd;$('xk').onchange=$('xs').onchange=xa;$('xo').onchange=xgr;new ResizeObserver(()=>xl()).observe($('xl'));$('altri').ontoggle=()=>{$('extra').hidden=!$('altri').open;$('altri').open&&dis()};
+fetch('dati/scatti.json').then(r=>r.json()).then(n=>{XE=n;const N=[['calme','Azioni calme','Coca-Cola, Visa, Walmart'],['medie','Azioni medie','Apple, Microsoft, Amazon'],['agitate','Azioni agitate','Tesla, Nvidia, Coinbase'],['materie','Materie prime','oro, petrolio, gas'],['crypto','Crypto','Bitcoin, Ethereum, Solana']],p=n.prova,c=q=>q?`<b>${su([q.ok,q.n])}</b><br><small class="mut">${q.n} casi${q.n<30?', pochi':''}</small>`:'—';
  $('xv').textContent=`Ultimo valore: ${n.vix[1].toLocaleString('it-IT')} (${di(n.vix[0])}).`;
- $('xp').innerHTML=N.map(([k,l,e])=>`<tr><td data-l="Titoli"><b>${l}</b><br><small class="mut">${e}</small></td>${[[0,'VIX sotto 20'],[20,'VIX 20-30'],[30,'VIX sopra 30']].map(([v,t])=>`<td data-l="${t}">${c(p[k+'|n|'+v])}</td>`).join('')}<td data-l="Di solito">${Math.round(p[k+'|n'].base*100)}%</td></tr>`).join('');
- $('xs').innerHTML=[['azioni','Azioni'],['crypto','Crypto'],['materie','Materie prime']].map(([k,l])=>`<optgroup label="${l}">${Object.entries(n.titoli).filter(([,x])=>x.gr===k).sort((a,b)=>a[1].nome.localeCompare(b[1].nome)).map(([t,x])=>`<option value="${t}">${x.nome} (+${x.G}%)</option>`).join('')}</optgroup>`).join('');xd();xt()}).catch(()=>$('xt').innerHTML='<tr><td colspan="9">Non riesco a caricare i segnali. Ricarica la pagina.</td></tr>');
+ $('xp').innerHTML=N.map(([k,l,e])=>`<tr><td data-l="Titoli"><b>${l}</b><br><small class="mut">${e}</small></td>${[[0,'VIX sotto 20'],[20,'VIX 20-30'],[30,'VIX sopra 30']].map(([v,t])=>`<td data-l="${t}">${c(p[k+'|n|'+v])}</td>`).join('')}<td data-l="Di solito">${su([p[k+'|n'].base,1])}</td></tr>`).join('');
+ $('xs').innerHTML=[['azioni','Azioni'],['crypto','Crypto'],['materie','Materie prime']].map(([k,l])=>`<optgroup label="${l}">${Object.entries(n.titoli).filter(([,x])=>x.gr===k).sort((a,b)=>a[1].nome.localeCompare(b[1].nome)).map(([t,x])=>`<option value="${t}">${x.nome}</option>`).join('')}</optgroup>`).join('');$('xs').value='AAPL';xd();xt();xa()}).catch(()=>$('xf').textContent='Non riesco a caricare i dati. Ricarica la pagina.');
 let RI=null,qr=10;
 function risalite(){$('rn').innerHTML=RI.casi.slice(0,qr).map(e=>`<tr><td data-l="Azione">${e[0]}</td><td data-l="Mattina del">${e[1].split('-').reverse().join('/')}</td>${[['Giornata prima',2],['Sotto il massimo',3],['Nella notte',4],['Fino alla sera',5],['Dopo 1 settimana',6],['Dopo 1 mese',7]].map(([l,i])=>`<td data-l="${l}">${i===4?`<b>${sg(e[i])}</b>`:sg(e[i])}</td>`).join('')}</tr>`).join('');$('rp').hidden=RI.casi.length<=qr}
 $('rp').onclick=()=>{qr+=25;risalite()};

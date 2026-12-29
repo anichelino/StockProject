@@ -23,6 +23,8 @@ MIN_CASI, CORREZIONE = 12, 15
 TAPPE = (("1 settimana", 5, 7), ("2 settimane", 10, 14), ("1 mese", 21, 30), ("3 mesi", 63, 90))
 FASCE_CALO = ((5, 10), (10, 15), (15, 20), (20, 30), (30, 40), (40, 100))
 FASCE_DURATA = (("fino a 1 settimana", 0, 5, 7), ("1-2 settimane", 5, 10, 14), ("2-4 settimane", 10, 21, 30), ("1-3 mesi", 21, 63, 90), ("3-6 mesi", 63, 126, 180), ("6-12 mesi", 126, 252, 365))
+LIVELLI = (3, 5, 10, 15, 20, 30)
+TEMPI = (("3 giorni", 3, 3), ("1 settimana", 5, 7), ("2 settimane", 10, 14), ("1 mese", 21, 30), ("3 mesi", 63, 90), ("6 mesi", 126, 180), ("1 anno", 252, 365))
 passi = lambda cr: [t[2 if cr else 1] for t in TAPPE]
 
 
@@ -127,6 +129,35 @@ def _giu(fd):
     return FASCE_DURATA[i - 1][3] if i else 0
 
 
+def risalita(d, cr, idx, W, G):
+    """Che cosa succede dopo il segnale: di quanto risale, in quanto tempo (giorni di calendario) e il percorso tipico del prezzo."""
+    O, H, L, C, D = *(d[k].to_numpy(float) for k in ("Open", "High", "Low", "Close")), d.index
+    tt, n, idx = [t[2 if cr else 1] for t in TEMPI], len(d), [i for i in idx if i + 1 < len(d)]
+    mese, H3, anno = tt[3], tt[4], tt[6]
+    q = lambda v, x=.5: None if not len(v) else round(float(np.quantile(v, x)), 1)
+    su = [np.maximum.accumulate(H[i + 1:i + 1 + anno] / O[i + 1] - 1) * 100 for i in idx]
+    griglia, attesa = [], []
+    for g in LIVELLI + (G,):
+        griglia.append([[sum(1 for s in su if len(s) >= h and s[h - 1] >= g), sum(1 for s in su if len(s) >= h)] for h in tt])
+        # tempo di mezzo: chi non e' arrivato entro un anno conta come "mai"; chi e' ancora in corso si lascia fuori
+        gg = [(D[i + 1 + int(np.argmax(s >= g))] - D[i + 1]).days + 1 if s[-1] >= g else 9999 for i, s in zip(idx, su) if s[-1] >= g or len(s) >= anno]
+        attesa.append([None if not gg or (v := np.quantile(gg, x, method="higher")) >= 9999 else int(v) for x in (.5, .8)])
+    m = [i for i in idx if i + mese < n]
+    prima = min(W, H3)
+    A = np.array([[(C[i + k] / O[i + 1] - 1) * 100 if 0 <= i + k else np.nan for k in range(-prima, H3 + 1)] for i in idx if i + H3 < n])
+    per = [] if not len(A) else [[round(float(x), 1) for x in np.nanquantile(A, z, axis=0)] for z in (.25, .5, .75)]
+    return dict(griglia=griglia[:-1], attesa=attesa[:-1], mezzo=attesa[-1][0], prima=prima, percorso=per, n=len(m), alto=q([(H[i + 1:i + 1 + mese].max() / O[i + 1] - 1) * 100 for i in m]),
+                alto25=q([(H[i + 1:i + 1 + mese].max() / O[i + 1] - 1) * 100 for i in m], .25), alto75=q([(H[i + 1:i + 1 + mese].max() / O[i + 1] - 1) * 100 for i in m], .75),
+                fine=q([(C[i + mese] / O[i + 1] - 1) * 100 for i in m]), basso=q([(L[i + 1:i + 1 + mese].min() / O[i + 1] - 1) * 100 for i in m]))
+
+
+def solita(d, cr):
+    """La stessa griglia partendo da un giorno qualunque, in quote."""
+    O, H, out = d.Open.to_numpy(float), d.High.to_numpy(float), []
+    M = {h: np.lib.stride_tricks.sliding_window_view(H, h).max(axis=1) / O[:len(O) - h + 1] for h in (t[2 if cr else 1] for t in TEMPI) if len(O) > h}
+    return [[round(float((M[h] >= 1 + g / 100).mean()), 3) if (h := t[2 if cr else 1]) in M else None for t in TEMPI] for g in LIVELLI]
+
+
 def riassunto(D, gruppo, vix, oggi):
     D = {t: pulisci(t, d) for t, d in D.items()}
     simili = {t: fascia(d, gruppo[t]) for t, d in D.items()}
@@ -145,6 +176,8 @@ def riassunto(D, gruppo, vix, oggi):
             return [int((q[f"su{j}"] >= G).sum()), len(q)]
         out[b.t]["s"][k] = dict(G=G, f=b.f, X=int(b.X), W=W, dist=passi(cr)[1], H=H3, entro=[quota(j) for j in range(len(TAPPE))], norm=[round(float((es[f"su{j}"].dropna() >= G).mean()), 3) for j in range(len(TAPPE))],
                                 dieci=[quota(j, 10) for j in range(len(TAPPE))], rec=[int((r.su1 >= G).sum()), len(r)], giu=[int((v.giu1 <= -G).sum()), len(v)], sotto=q1(v.giu1.median()), ultimo=gg(g.scatto.max()))
+        out[b.t]["s"][k]["dopo"] = risalita(d, cr, list(g.i), W, G)
+        out[b.t].setdefault("solita", solita(d, cr))
         c, O, Hi, righe = d.Close.to_numpy(float), d.Open.to_numpy(float), d.High.to_numpy(float), []
         for x in g.itertuples():
             i, j = x.i, max(0, x.i - W) + int(np.argmax(c[max(0, x.i - W):x.i + 1]))
@@ -217,32 +250,51 @@ def prova_per(prova, simili, k, vix):
     return prova.get(f"{simili}|{k}")
 
 
-def testi(n, prova, simili, mem, vix, nome, soldi, per_messaggio=6):
+def tempo(g):
+    """Giorni di calendario detti in modo semplice."""
+    if g is None:
+        return "piu' di 1 anno"
+    if g < 14:
+        return "1 giorno" if g <= 1 else f"{g} giorni"
+    if g < 60:
+        return f"{round(g / 7)} settimane"
+    return f"{round(g / 30.4)} mesi" if g < 350 else "1 anno"
+
+
+def su10(a):
+    """[riusciti, casi] -> "7 su 10", senza arrotondare a "tutte" o "nessuna" quando non e' vero."""
+    if not a[1]:
+        return "?"
+    x = round(a[0] / a[1] * 10)
+    return f"{min(x, 9) if a[0] < a[1] else 10} su 10" if x or not a[0] else "meno di 1 su 10"
+
+
+def testi(n, prova, simili, mem, vix, nome, soldi, per_messaggio=4):
     out = []
-    dt = lambda s: f"{s[8:10]}/{s[5:7]}"
-    pc = lambda a: f"{a[0] / a[1] * 100:.0f}%" if a[1] else "?"
     v = None if vix is None else float(vix.dropna().iloc[-1])
     n = [dict(c, p=prova_per(prova, simili[c["t"]], c["k"], v)) for c in n]
     n.sort(key=lambda c: -(c["p"]["ok"] / c["p"]["n"] / c["p"]["base"] if c["p"] else 0))
     for i in range(0, len(n), per_messaggio):
         g = n[i:i + per_messaggio]
-        r = ["\U0001F680 POSSIBILE RISALITA IMPORTANTE IN POCO TEMPO"]
+        r = ["\U0001F680 POSSIBILE RISALITA IMPORTANTE"]
         if v is not None and any(simili[c["t"]] != "crypto" for c in g):
-            r += ["", f"Paura sui mercati (VIX): {v:.0f}, " + ("alta. In passato quasi tutte le risalite improvvise delle azioni dopo un calo sono arrivate cosi'." if v >= PAURA else "bassa. In passato, senza paura generale, le azioni dopo un calo sono schizzate su poco piu' del solito." if v < 20 else "media.")]
+            r += ["", f"Paura sui mercati (VIX {v:.0f}): " + ("ALTA. E' quando le azioni sono rimbalzate piu' spesso." if v >= PAURA else "BASSA. In passato cosi' le azioni sono rimbalzate poco piu' del solito." if v < 20 else "MEDIA.")]
         for c in g:
-            s, G, p = c["s"], c["G"], c["p"]
-            r += ["", f"{nome(c['t'])}: {c['calo']:.1f}% dal massimo del {dt(c['inizio'])}, ora {soldi(c['prezzo'])}" + (f" - segnale {forza(p)}" if p else ""),
-                  f"Obiettivo +{G}% = {soldi(c['prezzo'] * (1 + G / 100))}. Dopo cali di almeno {s['X']}% in {FINESTRE[s['f']][0]}{' con VIX sopra 30' if c['k'] == 'p' else ''} (tra parentesi, di solito):",
-                  "- " + ", ".join(f"{TAPPE[j][0]} {pc(s['entro'][j])} ({s['norm'][j] * 100:.0f}%)" for j in range(len(TAPPE)))]
-            if G != 10:
-                r.append(f"- +10%: 2 settimane {pc(s['dieci'][1])}, 1 mese {pc(s['dieci'][2])}, 3 mesi {pc(s['dieci'][3])}")
-            r += [f"- casi {s['entro'][1][1]}; dal {RECENTE} riusciti in 2 settimane {s['rec'][0]} su {s['rec'][1]}",
-                  f"- nelle stesse 2 settimane e' sceso di oltre il {G}% in {s['giu'][0]} casi su {s['giu'][1]}"]
+            s, G, p, x = c["s"], c["G"], c["p"], c["s"]["dopo"]
+            gg = (pd.Timestamp(c["scatto"]) - pd.Timestamp(c["inizio"])).days
+            r += ["", f"▶ {nome(c['t'])}" + (f" - segnale {forza(p)}" if p else ""),
+                  f"E' sceso del {abs(c['calo']):.0f}% in {tempo(gg)}. Ora {soldi(c['prezzo'])}.",
+                  f"Dopo {x['n']} cali simili:",
+                  f"\U0001F4C8 DI QUANTO: nel mese dopo e' salito di solito fino a {x['alto']:+.0f}% ({soldi(c['prezzo'] * (1 + x['alto'] / 100))}). A fine mese era a {x['fine']:+.0f}%.",
+                  "⏱ IN QUANTO TEMPO, di solito:"]
+            r += [f"   +{l}% ({soldi(c['prezzo'] * (1 + l / 100))}): {tempo(x['attesa'][j][0])}" for j, l in enumerate(LIVELLI) if l in (3, 5, 10, 15) and x["attesa"][j][0]]
+            r += [f"\U0001F3AF +{G}% raggiunto: {su10(s['entro'][1])} entro 2 settimane, {su10(s['entro'][2])} entro 1 mese, {su10(s['entro'][3])} entro 3 mesi",
+                  f"⚠ Nello stesso mese e' sceso di solito anche fino a {x['basso']:+.0f}%"]
             if p:
-                r.append(f"- prova anno per anno su titoli simili: riusciti in 2 settimane {p['ok'] / p['n'] * 100:.0f}% (solito {p['base'] * 100:.0f}%)")
+                r.append(f"Prova coi soli dati di prima, titoli simili: {su10([p['ok'], p['n']])} in 2 settimane (giorno qualunque {su10([p['base'], 1])})")
         r.append("")
         if mem["chiusi"]:
             r.append(f"Avvisi seguiti dal vivo: arrivati entro 3 mesi {sum(c['ok'] for c in mem['chiusi'])} su {len(mem['chiusi'])}.")
-        r.append("Statistica sul passato, non una certezza. Non e' un consiglio di acquisto.")
+        r += ["\"Di solito\" = nella meta' dei casi. Tempi in giorni di calendario.", "Statistica sul passato, non una certezza. Non e' un consiglio di acquisto."]
         out.append("\n".join(r))
     return out

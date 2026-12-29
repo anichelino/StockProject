@@ -192,7 +192,7 @@ def fai_scatti(D, gruppo, vix, ora):
     """Risalite importanti in poco tempo: quanto e in quanto tempo deve scendere prima, titolo per titolo."""
     r, durata = SC.riassunto(D, gruppo, vix, ora.tz_localize(None))
     base = json.loads((QUI / "scatti.json").read_text())
-    return dict(prova=base["prova"], durata=durata, fasce_calo=SC.FASCE_CALO, fasce_durata=[f[0] for f in SC.FASCE_DURATA], tappe=[t[0] for t in SC.TAPPE], finestre={k: v[0] for k, v in SC.FINESTRE.items()},
+    return dict(prova=base["prova"], durata=durata, fasce_calo=SC.FASCE_CALO, fasce_durata=[f[0] for f in SC.FASCE_DURATA], tappe=[t[0] for t in SC.TAPPE], finestre={k: v[0] for k, v in SC.FINESTRE.items()}, livelli=SC.LIVELLI, tempi=[t[0] for t in SC.TEMPI],
                 vix=[str(vix.index[-1].date()), round(float(vix.iloc[-1]), 1)], titoli={t: dict(nome=NOMI.get(t, t), **x) for t, x in r.items()})
 
 
