@@ -35,9 +35,14 @@ def segnale(c, W, X, paura=None):
     return np.flatnonzero(giu & ~np.r_[False, giu[:-1]])
 
 
+def chiusura_prima(d):
+    """Chiusura del giorno prima, barra per barra. Si conta da li' e non dall'apertura dopo: cosi' il salto della notte entra nel conto (Nvidia, 23/11/2026: +33% gia' all'apertura)."""
+    return np.r_[np.nan, d.Close.to_numpy(float)[:-1]]
+
+
 def esiti(d, cr):
-    """Per ogni giorno: massimo e minimo % dall'apertura dopo, entro ogni tappa (nan se il tempo non e' ancora passato)."""
-    O, H, L, n = d.Open.to_numpy(float), d.High.to_numpy(float), d.Low.to_numpy(float), len(d)
+    """Per ogni giorno: massimo e minimo % dalla chiusura, entro ogni tappa (nan se il tempo non e' ancora passato)."""
+    O, H, L, n = chiusura_prima(d), d.High.to_numpy(float), d.Low.to_numpy(float), len(d)
     p, out = np.r_[O[1:], np.nan], {}
     for j, h in enumerate(passi(cr)):
         a, b = np.full(n, np.nan), np.full(n, np.nan)
@@ -131,7 +136,7 @@ def _giu(fd):
 
 def risalita(d, cr, idx, W, G):
     """Che cosa succede dopo il segnale: di quanto risale, in quanto tempo (giorni di calendario) e il percorso tipico del prezzo."""
-    O, H, L, C, D = *(d[k].to_numpy(float) for k in ("Open", "High", "Low", "Close")), d.index
+    O, H, L, C, D = chiusura_prima(d), *(d[k].to_numpy(float) for k in ("High", "Low", "Close")), d.index
     tt, n, idx = [t[2 if cr else 1] for t in TEMPI], len(d), [i for i in idx if i + 1 < len(d)]
     mese, H3, anno = tt[3], tt[4], tt[6]
     q = lambda v, x=.5: None if not len(v) else round(float(np.quantile(v, x)), 1)
@@ -153,7 +158,7 @@ def risalita(d, cr, idx, W, G):
 
 def solita(d, cr):
     """La stessa griglia partendo da un giorno qualunque, in quote."""
-    O, H, out = d.Open.to_numpy(float), d.High.to_numpy(float), []
+    O, H, out = chiusura_prima(d)[1:], d.High.to_numpy(float)[1:], []
     M = {h: np.lib.stride_tricks.sliding_window_view(H, h).max(axis=1) / O[:len(O) - h + 1] for h in (t[2 if cr else 1] for t in TEMPI) if len(O) > h}
     return [[round(float((M[h] >= 1 + g / 100).mean()), 3) if (h := t[2 if cr else 1]) in M else None for t in TEMPI] for g in LIVELLI]
 
@@ -178,7 +183,7 @@ def riassunto(D, gruppo, vix, oggi):
                                 dieci=[quota(j, 10) for j in range(len(TAPPE))], rec=[int((r.su1 >= G).sum()), len(r)], giu=[int((v.giu1 <= -G).sum()), len(v)], sotto=q1(v.giu1.median()), ultimo=gg(g.scatto.max()))
         out[b.t]["s"][k]["dopo"] = risalita(d, cr, list(g.i), W, G)
         out[b.t].setdefault("solita", solita(d, cr))
-        c, O, Hi, righe = d.Close.to_numpy(float), d.Open.to_numpy(float), d.High.to_numpy(float), []
+        c, O, Hi, righe = d.Close.to_numpy(float), chiusura_prima(d), d.High.to_numpy(float), []
         for x in g.itertuples():
             i, j = x.i, max(0, x.i - W) + int(np.argmax(c[max(0, x.i - W):x.i + 1]))
             s = np.flatnonzero(Hi[i + 1:i + 1 + H3] >= O[i + 1] * (1 + G / 100))
@@ -202,7 +207,7 @@ def segui(mem, barre):
         if z is None or not len(z):
             restano.append(c)
             continue
-        s = np.flatnonzero(z.High.to_numpy(float) >= float(z.Open.iloc[0]) * (1 + c["G"] / 100))
+        s = np.flatnonzero(z.High.to_numpy(float) >= float(d.Close.loc[c["scatto"]] if pd.Timestamp(c["scatto"]) in d.index else z.Open.iloc[0]) * (1 + c["G"] / 100))
         if len(s) and c.get("giorni") is None:
             c["giorni"] = int(s[0]) + 1
         # resta aperto almeno 2 settimane anche se riuscito: nel frattempo lo stesso segnale non si ripete

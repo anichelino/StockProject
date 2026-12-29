@@ -19,6 +19,7 @@ import yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import avvisi as A
 import impara as I
+import lampo as LA
 import motore as M
 import scatti as SC
 import sedute as SE
@@ -196,6 +197,47 @@ def fai_scatti(D, gruppo, vix, ora):
                 vix=[str(vix.index[-1].date()), round(float(vix.iloc[-1]), 1)], titoli={t: dict(nome=NOMI.get(t, t), **x) for t, x in r.items()})
 
 
+def quarti(cart, tick, ora):
+    """Azioni a 15 minuti. Yahoo da' solo gli ultimi 60 giorni: qui si conservano, cosi' lo storico si allunga ogni giorno."""
+    cart.mkdir(parents=True, exist_ok=True)
+    x, out = yf.download(tick, period="60d", interval="5m", group_by="ticker", auto_adjust=False, progress=False, threads=True), {}
+    for t in tick:
+        f = cart / f"{t}_15m.csv.gz"
+        v = None
+        if f.exists():
+            v = pd.read_csv(f)
+            v.index = pd.to_datetime(v.pop("t"), unit="s", utc=True)
+        n = x[t][I.COL[:4]].dropna() if t in x.columns.get_level_values(0) else pd.DataFrame()
+        if not len(n):
+            try:
+                n = yf.Ticker(t).history(period="60d", interval="5m", auto_adjust=False)[I.COL[:4]].dropna()
+            except Exception as e:
+                print(f"{t} 5 minuti: {type(e).__name__}")
+        if len(n):
+            n = LA.in_quarti(n.tz_convert("UTC"))
+            n = n[n.index + pd.Timedelta(minutes=15) <= ora]
+        if len(n) and v is not None and len(com := v.index.intersection(n.index)):
+            r = float((n.Close.loc[com] / v.Close.loc[com]).median())      # frazionamento: riporta i prezzi vecchi sulla nuova scala
+            v = v * (r if abs(r - 1) > .02 else 1)
+        z = n if v is None else v if not len(n) else pd.concat([v[v.index < n.index[0]], n])
+        if not len(z):
+            continue
+        out[t] = z
+        y = z.copy()
+        y.insert(0, "t", (z.index - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(seconds=1))
+        y.to_csv(f, index=False, float_format="%.7g", compression=dict(method="gzip", mtime=0))
+    return out
+
+
+def fai_lampo(giorni, gruppo, ore, q15, simili, ora):
+    """Crolli di minuti, ore o un giorno: di quanto risale e in quanto tempo. giorni: barre a giorni di tutti i titoli."""
+    giorni = {t: T.pulisci(t, d) for t, d in giorni.items()}
+    r = LA.riassunto(giorni, ore, q15, simili, lambda t: NOMI.get(t, t), ora)
+    if len(r["regole"]) != len(LA.REGOLE):
+        raise ValueError(f"risalite lampo: {len(r['regole'])} regole su {len(LA.REGOLE)}")
+    return r
+
+
 def fai_tempi(D, gruppo, ora):
     """Tempo reale per +3% e +10%, titolo per titolo."""
     r = T.riassunto(D, gruppo, ora.tz_localize(None))
@@ -273,7 +315,7 @@ def controlla_json(nuovi, cart):
     """Meglio la dashboard di ieri che una sbagliata: i casi passati non possono sparire."""
     conta = {"scatti": lambda d: sum(c[0] for g in d["durata"].values() for r in g for c in r),
              "veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "tempi": lambda d: sum(n for t in d["titoli"].values() for g in t["tab"].values() for f in g.values() for _, n in f),
-             "notte": lambda d: sum(map(len, d["notti"].values())),
+             "lampo": lambda d: sum(r["n"] for r in d["regole"].values()), "notte": lambda d: sum(map(len, d["notti"].values())),
              "riassunto": lambda d: sum(r["n"] for r in d["regole"])}
     for k, f in conta.items():
         p = cart / f"{k}.json"
@@ -293,6 +335,10 @@ def main(archivio, storico):
     out["risalite"] = fai_risalite(g, ora)
     out["tempi"] = fai_tempi(*(tg := tutti_i_giorni(g, archivio, ora)), ora)
     out["scatti"] = fai_scatti(*tg, fai_vix(storico / "azioni", ora), ora)
+    dati27, _ = I.leggi(archivio)
+    borsa = [t for t in tg[0] if t not in E_CRYPTO]
+    out["lampo"] = fai_lampo(*tg, {t: az[t, "1h"] if (t, "1h") in az else dati27[t, "1h"] for t in borsa}, {**quarti(storico / "minuti", borsa, ora), **cr},
+                             {t: x["simili"] for t, x in out["scatti"]["titoli"].items()}, ora)
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
         raise ValueError(f"l'archivio dei 27 titoli e' fermo al {fino}")

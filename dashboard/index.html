@@ -33,6 +33,7 @@ summary{cursor:pointer;font-weight:500;font-size:19px;min-height:44px;display:fl
 .tre{margin:22px 0 8px;border-block:1px solid var(--line);padding:20px 0}.tre strong{font-size:clamp(34px,4.5vw,46px)}.tre span{display:block;font-weight:500}.tre small{color:var(--mut)}
 .heat td,.heat th{padding:0;border:0}.heat{border-collapse:separate;border-spacing:2px;min-width:640px}.heat thead th{padding:0 0 6px 8px;font-size:13px}.heat tbody th{font-size:16px;color:var(--ink);padding-right:12px;white-space:nowrap}.heat td{height:44px;padding:0 8px;vertical-align:middle;border-radius:4px;white-space:nowrap}
 .lk{border:0;padding:0;margin:0;min-height:0;text-decoration:underline;text-underline-offset:3px;text-align:left}.heat tbody th{vertical-align:middle}
+.lr{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;margin:8px 0}.lr div{position:relative;height:26px}.lr i{position:absolute;left:0;top:4px;height:18px;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--or) 25%,var(--bg))}.lr i+i{background:var(--or)}.lr b{position:absolute;top:0;line-height:26px;white-space:nowrap;padding-left:8px}
 @media(max-width:700px){.heat{min-width:560px}.r{grid-template-columns:minmax(0,1fr)}svg{height:240px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 9em}.stack td::before{content:attr(data-l);float:left;width:8.5em;margin-left:-9em;color:var(--mut)}}
 </style></head><body>
@@ -43,7 +44,7 @@ summary{cursor:pointer;font-weight:500;font-size:19px;min-height:44px;display:fl
 <p id="xf" style="font-size:19px" aria-live="polite">Carico i dati…</p>
 <div class="three tre" id="x3"></div>
 <h3>Il percorso del prezzo, giorno per giorno</h3>
-<p class="mut">Lo zero è il prezzo quando arriva l'avviso. A sinistra la discesa, a destra quello che è successo dopo. La linea è il caso di mezzo; nella fascia sta la metà dei casi.</p>
+<p class="mut">Lo zero è la chiusura del giorno dell'avviso. A sinistra la discesa, a destra quello che è successo dopo. La linea è il caso di mezzo; nella fascia sta la metà dei casi.</p>
 <div class="fig"><svg id="xl" role="img" aria-label="Percorso tipico del prezzo prima e dopo il segnale"></svg><div class="tip" id="xm"></div></div>
 <div class="key"><span><i style="background:var(--ink)"></i>Discesa</span><span><i class="o"></i>Dopo l'avviso</span><span><i style="background:color-mix(in srgb,var(--or) 25%,var(--bg))"></i>Metà dei casi</span></div>
 <h3>Quante volte ci è arrivato, e quando</h3>
@@ -53,6 +54,22 @@ summary{cursor:pointer;font-weight:500;font-size:19px;min-height:44px;display:fl
 <p class="mut" id="xn"></p>
 <h3>Tutte le volte che è successo</h3>
 <table class="stack"><thead><tr><th>Inizio della discesa</th><th>Avviso</th><th>Quanto era sceso</th><th>Risalita</th><th>In quanto tempo</th><th>Punto più basso in 2 settimane</th></tr></thead><tbody id="xc"></tbody></table><button id="xb">Mostra altri 25</button>
+<h2 style="margin-top:52px" id="lh">Crolli veloci: risalite in ore, in un giorno, in una settimana</h2>
+<p>Qui il calo dura minuti, ore o un giorno. I numeri vengono da tutti i titoli dello stesso tipo, perché di crolli così un titolo da solo ne ha pochi. Si conta dal prezzo al momento dell'avviso, quindi anche il salto della notte dopo.</p>
+<div class="ctl"><label>Crollo<select id="lk"></select></label></div>
+<p id="lf"></p>
+<h3>Di quanto risale</h3>
+<p class="mut">Punto più alto toccato entro quel tempo. Il numero è il caso di mezzo; la barra chiara arriva dove arriva un caso su quattro.</p>
+<div id="lu"></div>
+<h3>Quante volte ci è arrivato, e quando</h3>
+<div class="scroll"><table class="heat"><thead id="lgh"></thead><tbody id="lgb"></tbody></table></div>
+<p class="mut">Tra parentesi quello che succede partendo da un momento qualunque. Sul telefono scorri la tabella di lato.</p>
+<h3>Gli ultimi casi</h3>
+<table class="stack"><thead><tr><th>Titolo</th><th>Avviso (ora italiana)</th><th>Calo</th><th>Risalita entro 1 giorno</th><th>Risalita entro 1 settimana</th><th>Punto più basso in 1 giorno</th></tr></thead><tbody id="lc"></tbody></table><button id="lb">Mostra altri 25</button>
+<h2 style="margin-top:52px" id="gt">Le risalite più forti</h2>
+<p id="gp"></p>
+<div class="ctl"><label>In quanto tempo<select id="gk"><option value="1">In un giorno solo</option><option value="7">In una settimana</option></select></label></div>
+<table class="stack"><thead><tr><th>Partenza</th><th>Arrivo</th><th>Risalita</th><th>Già all'apertura</th><th>Il giorno di partenza</th><th>Sotto il massimo del mese</th><th>Avviso di crollo</th></tr></thead><tbody id="gb"></tbody></table>
 <h2 style="margin-top:52px">Tutti i titoli in breve</h2>
 <p>Tutti e 43 hanno l'avviso Telegram. La risalita cercata è su misura: importante per quel titolo, cioè rara in un giorno qualunque. Tocca un nome per vedere i suoi grafici.</p>
 <table class="stack"><thead><tr><th>Titolo</th><th>Quando scende di</th><th>Nel mese dopo risale di solito fino a</th><th>Risalita cercata</th><th>Arriva di solito in</th><th>Entro 1 mese</th><th>Giorno qualunque</th></tr></thead><tbody id="xt"></tbody></table>
@@ -212,7 +229,7 @@ function xa(){const x=xx(),C=x.gr==='crypto',o=$('xk').options[1];o.disabled=C||
  $('xf').innerHTML=`Quando <b>${x.nome}</b> è sceso di almeno <b>${s.X}% in ${XE.finestre[s.f]}</b>${k==='p'?', con paura alta sui mercati':''} (${d.n} volte):`;
  $('x3').innerHTML=`<div><span>Di quanto è risalito</span><strong class="hot">${sg(d.alto)}</strong><small>Punto più alto nel mese dopo, di solito. Nella metà dei casi fra ${pi(d.alto25)} e ${pi(d.alto75)}. A fine mese era a ${sg(d.fine)}.</small></div>
  <div><span>In quanto tempo</span><strong>${tm(d.mezzo)}</strong><small>per toccare +${x.G}%, di solito. ${t.length?'Le altre risalite: '+t.map(([v,g])=>`+${v}% in ${tm(g)}`).join(', ')+'.':''}</small></div>
- <div><span>Quanto è sceso ancora</span><strong>${sg(Math.min(0,d.basso))}</strong><small>Punto più basso nello stesso mese, di solito. Il rischio di entrare troppo presto.</small></div>`;xl();xgr();xc()}
+ <div><span>Quanto è sceso ancora</span><strong>${sg(Math.min(0,d.basso))}</strong><small>Punto più basso nello stesso mese, di solito. Il rischio di entrare troppo presto.</small></div>`;xl();xgr();xc();lxV()}
 function xl(){const v=$('xl'),W=v.clientWidth,H=v.clientHeight;if(!W||!XE)return;const d=xs().dopo,[a,m,b]=d.percorso;if(!m){v.innerHTML='';return}const n=m.length,p=d.prima,cr=xx().gr==='crypto',L=52,lo=Math.min(...a,0),hi=Math.max(...b,0),
  X=i=>L+i/(n-1)*(W-L-8),Y=q=>14+(hi-q)/(hi-lo)*(H-48),pt=(z,f,t)=>z.slice(f,t).map((q,i)=>X(i+f).toFixed(1)+' '+Y(q).toFixed(1)),st=[5,10,20,25,50].find(q=>(hi-lo)/q<=6)||100;let g='';
  for(let q=Math.ceil(lo/st)*st;q<=hi;q+=st)g+=`<line x1="${L}" x2="${W}" y1="${Y(q)}" y2="${Y(q)}" stroke="${q===0?'var(--ink)':'var(--line)'}"/><text x="0" y="${Y(q)+4}">${q===0?'0':pi(q)}</text>`;
@@ -233,6 +250,21 @@ fetch('dati/scatti.json').then(r=>r.json()).then(n=>{XE=n;const N=[['calme','Azi
  $('xv').textContent=`Ultimo valore: ${n.vix[1].toLocaleString('it-IT')} (${di(n.vix[0])}).`;
  $('xp').innerHTML=N.map(([k,l,e])=>`<tr><td data-l="Titoli"><b>${l}</b><br><small class="mut">${e}</small></td>${[[0,'VIX sotto 20'],[20,'VIX 20-30'],[30,'VIX sopra 30']].map(([v,t])=>`<td data-l="${t}">${c(p[k+'|n|'+v])}</td>`).join('')}<td data-l="Di solito">${su([p[k+'|n'].base,1])}</td></tr>`).join('');
  $('xs').innerHTML=[['azioni','Azioni'],['crypto','Crypto'],['materie','Materie prime']].map(([k,l])=>`<optgroup label="${l}">${Object.entries(n.titoli).filter(([,x])=>x.gr===k).sort((a,b)=>a[1].nome.localeCompare(b[1].nome)).map(([t,x])=>`<option value="${t}">${x.nome}</option>`).join('')}</optgroup>`).join('');$('xs').value='AAPL';xd();xt();xa()}).catch(()=>$('xf').textContent='Non riesco a caricare i dati. Ricarica la pagina.');
+let LMP=null,qlm=10;
+const odV=m=>new Date(m*6e4).toLocaleString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function lxV(){if(!LMP||!XE)return;const g=LMP.gruppi[$('xs').value],v=$('lk').value,k=Object.keys(LMP.regole).filter(c=>LMP.regole[c].gr===g);
+ $('lk').innerHTML=k.map(c=>{const r=LMP.regole[c];return`<option value="${c}">almeno −${r.X}% in ${r.finestra}${r.sotto?`, e −${r.sotto}% dal massimo del mese`:''}</option>`}).join('');if(k.includes(v))$('lk').value=v;qlm=10;lrV();gr2V()}
+function lrV(){const r=LMP.regole[$('lk').value],N={calme:'azioni calme',medie:'azioni medie',agitate:'azioni agitate',materie:'materie prime',crypto:'crypto'}[r.gr],mx=Math.max(...r.su.map(x=>x[2]||0));
+ $('lf').innerHTML=`<b>${xx().nome}</b> è fra le ${N}: insieme, <b>${r.n} casi</b> in ${r.giorni} giorni diversi, dal ${di(r.dal)}.${(Date.now()-new Date(r.dal))/864e5<200?' I dati sono di pochi mesi: numeri ancora poco sicuri.':''}`;
+ $('lu').innerHTML=r.tappe.map((t,j)=>{const[a,m,b]=r.su[j];return m==null?'':`<div class="lr"><span>entro ${t}</span><div title="Metà dei casi fra ${sg(a)} e ${sg(b)}"><i style="width:${Math.max(0,b)/mx*72}%"></i><i style="width:${Math.max(0,m)/mx*72}%"></i><b style="left:${Math.max(0,b)/mx*72}%">${sg(m)}</b></div></div>`}).join('');
+ $('lgh').innerHTML='<tr><th>Risalita</th>'+r.tappe.map(t=>`<th>entro ${t}</th>`).join('')+'</tr>';
+ $('lgb').innerHTML=LMP.livelli.map((l,i)=>`<tr><th scope="row">+${l}%</th>${r.griglia[i].map((c,j)=>`<td style="background:color-mix(in srgb,var(--or) ${Math.round((c[1]?c[0]/c[1]:0)*68)}%,var(--field))" title="${c[0]} casi su ${c[1]}">${su(c)} <small>(${su([r.norm[i][j],1]).replace('meno di 1 su 10','<1').replace(' su 10','')})</small></td>`).join('')}</tr>`).join('');lcV()}
+function lcV(){const r=LMP.regole[$('lk').value],g=r.tappe.indexOf('1 giorno'),z=r.tappe.length-1,f=v=>v==null?'in corso':sg(Math.max(0,v));$('lc').innerHTML=r.casi.slice(0,qlm).map(c=>`<tr><td data-l="Titolo"><b>${c[0]}</b></td><td data-l="Avviso">${odV(c[1])}</td><td data-l="Calo">${sg(c[2])}</td><td data-l="Entro 1 giorno"><b>${f(c[3][g])}</b></td><td data-l="Entro 1 settimana"><b>${f(c[3][z])}</b></td><td data-l="Più basso">${c[4]==null?'in corso':sg(Math.min(0,c[4]))}</td></tr>`).join('');$('lb').hidden=r.casi.length<=qlm}
+function gr2V(){const x=LMP.grandi[$('xs').value],k=$('gk').value,[a,n]=LMP.presi;$('gt').textContent='Le risalite più forti di '+x.nome;
+ $('gp').innerHTML=`Dal 2012, da una chiusura all'altra. Un avvertimento: fra tutte le azioni, su ${n} giorni da +10% o più solo <b>${a}</b> sono arrivati subito dopo un crollo da avviso. Gli altri dal prezzo non si potevano vedere prima. «Avviso di crollo» dice se le regole di oggi sarebbero scattate.`;
+ $('gb').innerHTML=x[k].map(c=>`<tr><td data-l="Partenza">${di(c[0])}</td><td data-l="Arrivo">${di(c[1])}</td><td data-l="Risalita"><b>${sg(c[2])}</b></td><td data-l="All'apertura">${c[3]==null?'—':sg(c[3])}</td><td data-l="Giorno di partenza">${c[4]==null?'—':sg(c[4])}</td><td data-l="Sotto il massimo">${c[5]==null?'—':sg(c[5])}</td><td data-l="Avviso">${LMP.gruppi[$('xs').value]==='crypto'?'—':c[6]?'<span class="on">sì</span>':'no'}</td></tr>`).join('')}
+$('lk').onchange=()=>{qlm=10;lrV()};$('lb').onclick=()=>{qlm+=25;lcV()};$('gk').onchange=gr2V;
+fetch('dati/lampo.json').then(r=>r.json()).then(n=>{LMP=n;lxV()}).catch(()=>$('lf').textContent='Non riesco a caricare i crolli veloci. Ricarica la pagina.');
 let RI=null,qr=10;
 function risalite(){$('rn').innerHTML=RI.casi.slice(0,qr).map(e=>`<tr><td data-l="Azione">${e[0]}</td><td data-l="Mattina del">${e[1].split('-').reverse().join('/')}</td>${[['Giornata prima',2],['Sotto il massimo',3],['Nella notte',4],['Fino alla sera',5],['Dopo 1 settimana',6],['Dopo 1 mese',7]].map(([l,i])=>`<td data-l="${l}">${i===4?`<b>${sg(e[i])}</b>`:sg(e[i])}</td>`).join('')}</tr>`).join('');$('rp').hidden=RI.casi.length<=qr}
 $('rp').onclick=()=>{qr+=25;risalite()};

@@ -11,6 +11,7 @@ import json, os, pathlib, sys, time
 import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
+import lampo as LA
 import scatti as SC
 import sedute as SE
 import motore as M
@@ -274,7 +275,7 @@ def risalite_nuove():
         print(f"numeri delle risalite notturne non aggiornati: {type(x).__name__}: {x}")
 
 
-TEMPI, SCATTI = ARCHIVIO / "tempi_segnali.json", ARCHIVIO / "scatti_segnali.json"
+TEMPI, SCATTI, LAMPO = ARCHIVIO / "tempi_segnali.json", ARCHIVIO / "scatti_segnali.json", ARCHIVIO / "lampo_segnali.json"
 URL_TEMPI = URL_RISALITE.replace("risalite.json", "tempi.json")
 
 
@@ -293,6 +294,12 @@ def tempi_nuovi():
         if sum(1 for x in d["segnali"].values() if x) >= 40:
             SCATTI.write_text(json.dumps(d))
             print("segnali delle risalite improvvise aggiornati")
+        r = requests.get(URL_TEMPI.replace("tempi.json", "lampo.json"), timeout=20)
+        r.raise_for_status()
+        d = dict(regole={k: {a: b for a, b in x.items() if a != "casi"} for k, x in r.json()["regole"].items()}, gruppi=r.json()["gruppi"])
+        if len(d["regole"]) == len(LA.REGOLE):
+            LAMPO.write_text(json.dumps(d))
+            print("risalite lampo aggiornate")
     except Exception as x:
         print(f"tempi di risalita non aggiornati: {type(x).__name__}: {x}")
 
@@ -387,6 +394,62 @@ def testo_rimbalzi(n):
     return "\n".join(righe + ["", "A borsa chiusa gli scambi sono pochi: all'apertura il prezzo puo' essere diverso.", "Statistica sul passato, non un consiglio di acquisto."])
 
 
+_quarti = {}        # crypto a 15 minuti, gia' scaricate per i rimbalzi veloci
+
+
+def scarica_lampo(gruppi, ora):
+    """Barre di oggi a giorni, a ore e a 15 minuti. Azioni solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
+    out, ny = {"1d": {}, "1h": {}, "15m": dict(_quarti)}, ora.tz_convert(NY)
+    h, oggi = ny.hour + ny.minute / 60, ny.date()
+    if ny.weekday() > 4 or not 9.75 <= h < 16.6:
+        return out
+    tick = [t for t in gruppi if t not in E_CRYPTO]
+    f = lambda t, **k: yf.download(t, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k)
+    giri = [("1h", tick, dict(period="2mo", interval="1h")), ("15m", [t for t in tick if gruppi[t] == "agitate"], dict(period="5d", interval="5m"))]
+    if h >= 15.4:       # il calo di un giorno si guarda negli ultimi minuti, quando il prezzo e' quasi quello di chiusura
+        giri.append(("1d", tick, dict(period="3mo", interval="1d")))
+    for tf, tt, k in giri:
+        x = f(tt, **k)
+        for t in tt:
+            d = x[t][COL[:4]].dropna() if t in x.columns.get_level_values(0) else pd.DataFrame()
+            if tf != "1d" and len(d):
+                l = d.index.tz_convert(NY)
+                d = d[(l.hour * 60 + l.minute >= 570) & (l.hour < 16)]
+            if not len(d) or (d.index[-1].date() if tf == "1d" else d.index[-1].tz_convert(NY).date()) != oggi:        # festivo o dati mancanti
+                continue
+            out[tf][t] = LA.in_quarti(d) if tf == "15m" else d
+    return out
+
+
+def risalite_lampo(ora, stato, secco):
+    """Crolli di minuti, ore o un giorno, a ogni giro: di quanto e in quanto tempo risale di solito."""
+    b = json.loads((LAMPO if LAMPO.exists() else QUI / "lampo.json").read_text())
+    barre = scarica_lampo(b["gruppi"], ora)
+    n, chiavi = [], {}
+    for c in LA.nuovi(barre, b["gruppi"], ora):
+        cr = c["t"] in E_CRYPTO
+        # azioni: uno per titolo e per passo in una seduta. Crypto: uno ogni 24 ore, salvo un crollo piu' forte
+        k = f"lampo|{c['t']}|" + (c["regola"] if cr else f"{c['regola'][0]}|{ora.tz_convert(NY).date()}")
+        forti = list(LA.REGOLE)[:list(LA.REGOLE).index(c["regola"]) + 1]
+        if (cr and any(ora - pd.Timestamp(stato[q]) < pd.Timedelta(hours=24) for r in forti if (q := f"lampo|{c['t']}|{r}") in stato)) or (not cr and k in stato):
+            continue
+        n.append(c)
+        chiavi[k] = ora.isoformat()
+    print(f"Risalite lampo: {', '.join(f'{len(d)} titoli a {LA.PASSO[tf]}' for tf, d in barre.items())}, {len(n)} avvisi.")
+
+    def utili(t):
+        if CLASSE.get(t, "azioni") != "azioni":
+            return False
+        u, g = date_utili(t), ora.tz_convert(NY).date()
+        return u is not None and I.con_utili(g, {M.giorno(x) for x in u})
+    for txt in LA.testi(n, b["regole"], lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi, utili):
+        print(txt) if secco else invia(txt)
+    if n and not secco:
+        stato.update(chiavi)
+        ARCHIVIO.mkdir(exist_ok=True)
+        STATO.write_text(json.dumps(stato))
+
+
 def rimbalzi_veloci(ora, stato, secco):
     """Crolli di poche ore che in passato hanno quasi sempre dato un +3% entro poche ore."""
     stat = json.loads((QUI / "veloci.json").read_text())
@@ -394,6 +457,7 @@ def rimbalzi_veloci(ora, stato, secco):
     mem = V.leggi(f)
     prima = json.dumps(mem)
     barre, spy = V.scarica(sorted(E_CRYPTO), RIMB["azioni"], ora)
+    _quarti.update({t: d for t, d in barre.items() if t in E_CRYPTO})
     V.segui(mem, barre, ora)
     n = V.nuovi(mem, barre, spy, ora)
     print(f"Rimbalzi veloci: {len(barre)} titoli controllati, {len(n)} avvisi, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
@@ -544,6 +608,10 @@ def main(modo):
         rimbalzi_veloci(ora, stato, modo == "secco")
     except Exception as x:      # non deve fermare il resto
         print(f"rimbalzi veloci non controllati: {type(x).__name__}: {x}")
+    try:
+        risalite_lampo(ora, stato, modo == "secco")
+    except Exception as x:
+        print(f"risalite lampo non controllate: {type(x).__name__}: {x}")
     try:
         rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:
