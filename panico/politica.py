@@ -75,7 +75,7 @@ def verso(testo):
         return "-"
     if limiti and re.search(r"\bsign(s|ed)?\b.*\b(export controls?|restrict\w*|curbs?)\b", testo, re.I):
         return "+"
-    if len(testo) < 200 and re.search(r"\b(unless|refus\w+|reject\w*|no|not|without|den(y|ies|ied)|despite|if|fails?)\b|n'?t\b", testo, re.I):
+    if len(testo) < 200 and re.search(r"\b(unless|refus\w+|reject\w*|no|not|without|den(y|ies|ied)|if|fails?)\b|n'?t\b", testo, re.I):
         return ""
     a, b = len(NUOVA_STRETTA.findall(testo)), len(ALLENTA.findall(testo))
     return "+" if a > b else "-" if b > a else ""
@@ -208,7 +208,7 @@ def testi(n, nome, prezzi, soldi, traduci):
         r += [f"   {nome(k)}: {soldi(prezzi[k][0])} ({prezzi[k][1]:+.1f}% da ieri)" for k in x["titoli"] if k in prezzi]
         if x["fonte"].startswith("Trump"):
             r.append("⚠ E' un messaggio, non ancora una legge: spesso poi cambia o viene rinviato.")
-        out.append(("\n".join(r + ["", "La spiegazione segue regole fisse sul tema, non legge tutto il testo: apri la fonte prima di decidere. Non e' un consiglio."]), x["link"]))
+        out.append(("\n".join(r + ["", "Traduzione e spiegazione sono automatiche e possono sbagliare: apri la fonte prima di decidere. Non e' un consiglio."]), x["link"]))
     return out
 
 

@@ -32,7 +32,22 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -q yfinance pandas numpy requests lxml pypdf
+      - run: pip install -q yfinance pandas numpy requests lxml pypdf ctranslate2 sentencepiece
+      - uses: actions/cache/restore@v6
+        id: tr
+        with:
+          path: traduttore
+          key: traduttore-v1
+      - name: Prepara il traduttore, solo la prima volta
+        id: prepara
+        if: steps.tr.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: bash panico/traduttore.sh
+      - uses: actions/cache/save@v6
+        if: steps.prepara.outcome == 'success'
+        with:
+          path: traduttore
+          key: traduttore-v1
 
       - uses: actions/cache/restore@v6
         with:

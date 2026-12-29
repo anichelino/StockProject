@@ -350,6 +350,8 @@ def politica(out, f, ita, nome, ora):
     """Le decisioni e le operazioni dei deputati degli ultimi mesi: si aggiungono a quelle gia' salvate."""
     v = json.loads(f.read_text()) if f.exists() else dict(decisioni=[], deputati=[], letti=[])
     n, _ = PO.raccogli()
+    for x in v["decisioni"]:        # quelle rimaste in inglese
+        x[5] = x[5] or ita(x[2])
     visti = [dict(tema=x[1], titolo=x[2], link=x[4], q=pd.Timestamp(x[0] * 60, unit="s", tz="UTC").isoformat()) for x in v["decisioni"]]
     for q in pd.date_range(ora - pd.Timedelta(days=6), ora, freq="30min"):
         for x in PO.scegli([x for x in n if x["quando"] <= q], visti, q):
@@ -404,15 +406,10 @@ def main(archivio, storico):
     out["bolle"] = dict(numeri=BO.DATI, cali=BO.CALI, titoli={t: dict(nome=nome(t), g=BO.gruppo(t), **BO.adesso(t, lun[t].Close.dropna())) for t in LU.SOGLIE if t in lun})
     fatte = storico / "traduzioni.json"
     tr = json.loads(fatte.read_text()) if fatte.exists() else {}
-    resto = [4000]          # caratteri al giorno, sotto il limite gratuito
 
     def ita(x):
-        if x not in tr and len(x) <= resto[0]:
-            resto[0] -= len(x)
-            if y := spiega.traduci(x):
-                tr[x] = y
-            else:
-                resto[0] = 0        # quota finita: si riprova domani
+        if x not in tr and (y := spiega.traduci(x)):
+            tr[x] = y
         return tr.get(x, "")
     try:
         politica(out, storico / "dashboard" / "politica.json", ita, nome, ora)
@@ -420,11 +417,18 @@ def main(archivio, storico):
         print(f"politica non aggiornata: {type(x).__name__}: {x}")
     try:        # se le fonti non rispondono restano le notizie di ieri
         n, bene = NO.raccogli(24 * 7)
-        if bene["giornali"] >= 15:
+        if n:       # si aggiungono a quelle gia' salvate: se oggi Google non risponde non si perde niente
             visti, u = [], []
             for q in pd.date_range(ora - pd.Timedelta(days=7), ora, freq="30min"):      # le stesse scelte fatte dal vivo
                 u += NO.scegli([x for x in n if x["quando"] <= q], visti, q)
-            out["notizie"] = [[LA.NUOVE.get(x["t"]) or NOMI.get(x["t"], x["t"]), int(x["quando"].timestamp() // 60), x["tipo"], x["segno"], x["voce"], x["titolo"], x["fonte"], x["link"], "" if x["fonte"] == "SEC" else ita(x["titolo"]), spiega.significato(x)] for x in u[::-1]]
+            fn = storico / "dashboard" / "notizie.json"
+            vecchie = [(x + ["", ""])[:10] for x in json.loads(fn.read_text()) if x[1] > (ora - pd.Timedelta(days=14)).timestamp() // 60] if fn.exists() else []
+            nuove = [[LA.NUOVE.get(x["t"]) or NOMI.get(x["t"], x["t"]), int(x["quando"].timestamp() // 60), x["tipo"], x["segno"], x["voce"], x["titolo"], x["fonte"], x["link"], "" if x["fonte"] == "SEC" else ita(x["titolo"]), spiega.significato(x)] for x in u]
+            gia, codice = {x[7] for x in nuove}, {nome(t): t for t in NO.CERCA}
+            for x in vecchie:
+                if x[7] not in gia and not any(y[6] != "SEC" != x[6] and NO.uguali(x[5], y[5]) for y in nuove):
+                    nuove.append(x[:8] + [x[8] or ("" if x[6] == "SEC" else ita(x[5])), x[9] or spiega.significato(dict(t=codice.get(x[0], x[0]), tipo=x[2], fonte=x[6], voci=[k for k, y in NO.SEC.items() if y in x[5]]))])
+            out["notizie"] = sorted(nuove, key=lambda x: -x[1])
     except Exception as x:
         print(f"notizie non aggiornate: {type(x).__name__}: {x}")
     fatte.write_text(json.dumps(dict(list(tr.items())[-600:]), ensure_ascii=False))

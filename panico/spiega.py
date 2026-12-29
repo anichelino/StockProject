@@ -1,38 +1,95 @@
-"""Traduzione in italiano (MyMemory, gratis, 5000 caratteri al giorno senza iscrizione) e spiegazione semplice di cosa puo' voler dire una notizia."""
-import html
+"""Traduzione in italiano e spiegazione semplice di cosa puo' voler dire una notizia.
+
+Traduzione, tutto gratis: prima MyMemory (migliore, ma dai computer di GitHub spesso risponde che la quota e' finita), poi un traduttore
+che gira qui dentro: Helsinki-NLP/opus-mt-tc-big-en-it (Universita' di Helsinki, licenza CC-BY 4.0), preparato da traduttore.sh.
+"""
+import html, os, pathlib, re
 import requests
 
 LUNGO = 480       # byte per richiesta accettati dal servizio
-_fatte = {}
+MODELLO = pathlib.Path(os.getenv("PANICO_TRADUTTORE", "traduttore"))
+_fatte, _rete, _motore = {}, [True], []
+# i titoli dei giornali hanno Le Iniziali Maiuscole e un gergo che confonde il traduttore
+COMUNI = set("""a about access accuses acquires adds after against agrees agreement ahead aid all amid an and announces approves approval as asks at attack auction award ban bans bank bid big bill billion block blocks bonds boost boosts
+build buy buying buys by calls case ceo chief chip chips claims clears climb climbs coal cocoa colder company control controls copper court crop crude curb curbs cut cuts data deal deals debt delay delays demand deposit door-handle drop drops drug
+drugs drought early eases ends energy exchange expands export exports extends faces fall falls fight files fine first for from fund gas gets gold grain grains growth halt halts harvest has hits holds import imports in inventory investigation invests
+into is it its joins judge jumps lawsuit law launches lawmakers leaves limits lifts loan looms lower major maker makers market markets merger million mine miner miners mines more moves near nears natural new nickel of off offer oil on opens order orders out
+output over pact pauses pause pay plan plans plant plants plunge policy port power preferred price prices probe production profit project purchase quarter raises rally rate rates record repurchases reserve reserves restrictions retaliation rise rises risk risks
+rules sale sales sanctions says secures sees sell sells sends set shares ship ships shares shortage shutdown sign signs silver slump smelter soar stake start starts stock stop stops strike sue sues supply supplies suspends talks tariff tariffs tax terminal than
+the to trade truce turn under up urges victims war warns weather wheat will win wins with worker workers year""".split())
+GERGO = [(r"\bprobes?\b", "investigation"), (r"\b(US|U\.S\.|AI|export) chip curbs\b", r"\1 microchip restrictions"), (r"\bcurbs\b", "restrictions"), (r"\bcurb\b", "restrict"), (r"\bpauses\b", "suspends"), (r"\bmulls\b", "considers"),
+         (r"\bsettlement\b", "legal settlement"), (r"\blooms\b", "approaches"), (r"\bnears$", "is approaching"), (r"\bplunges?\b", "fall sharply"), (r"\bsoars?\b", "rise sharply"), (r"\bchips\b", "microchips"), (r"\bchip\b", "microchip"), (r"\bdoor-handle\b", "door handle")]
 
 
-def traduci(x):
-    """Testo italiano, oppure '' se il servizio non risponde o ha finito la quota di oggi."""
-    x = " ".join(x.split())
-    if not x or x in _fatte:
-        return _fatte.get(x, "")
-    pezzi, p = [], ""
+def _semplice(x):
+    w = x.split(" ")
+    if len(w) > 3 and sum(y[:1].isupper() for y in w) >= .6 * len(w):
+        w = [y.lower() if i and y.strip(",.;:'\"").lower() in COMUNI and not (len(y) > 1 and y.isupper()) else y for i, y in enumerate(w)]
+        x = " ".join(w)
+    x = re.sub(r"^((?:[\w.&'’-]+ ){1,3}?)(ordered to|sued (?:over|by|for|in)|fined|accused of|charged with|told to|forced to|barred from|hit (?:by|with)|named|cleared to)\b", r"\1was \2", x)       # "Tesla sued over": l'ha subita, non fatta
+    x = re.sub(r"^((?:[\w.&'’-]+ ){1,3}?)to (?=[A-Za-z])(\w+)", lambda m: f"{m[1]}will {m[2].lower()}", x) if not re.search(r"\b(ordered|told|forced|set|plans?|agrees?|agreed|was \w+|has|have|says|deal|bid|order|orders|wants?|seeks?|moves?|risks?|near|due|used|allowed|cleared|asks?|tells?|urges?|continues?|starts?) to\b", x[:60], re.I) else x
+    for a, b in GERGO:
+        x = re.sub(a, b, x, flags=re.I)
+    return x
+
+
+def _in_casa(x):
+    """Traduttore locale, frase per frase. '' se non c'e'."""
+    if not _motore:
+        try:
+            import ctranslate2
+            import sentencepiece
+            p = [sentencepiece.SentencePieceProcessor(str(MODELLO / f"{k}.spm")) for k in ("source", "target")]
+            _motore.append((*p, ctranslate2.Translator(str(MODELLO), device="cpu", compute_type="int8")))
+        except Exception as e:
+            print(f"::warning::traduttore non disponibile: {type(e).__name__}")
+            _motore.append(None)
+    if _motore[0] is None:
+        return ""
+    a, b, m = _motore[0]
+    frasi = [_semplice(f) for f in re.split(r"(?<=[.!?]) +(?=[A-Z])", x)]
+    r = m.translate_batch([a.encode(f, out_type=str) + ["</s>"] for f in frasi], beam_size=4, max_decoding_length=300)
+    return " ".join(b.decode(y.hypotheses[0]) for y in r).strip()
+
+
+def _mymemory(x):
+    pezzi, p, out = [], "", []
     for w in x.split(" "):
         if len(f"{p} {w}".encode()) > LUNGO:
             pezzi.append(p)
             p = w
         else:
             p = f"{p} {w}".strip()
-    out = []
+    for q in pezzi + [p]:
+        r = requests.get("https://api.mymemory.translated.net/get", params=dict(q=q, langpair="en|it"), headers={"User-Agent": "StockProject-alerts/1.0"}, timeout=10)
+        r.raise_for_status()
+        d = r.json()
+        y = html.unescape(d["responseData"]["translatedText"] or "")
+        if str(d["responseStatus"]) != "200" or d.get("quotaFinished") or "MYMEMORY WARNING" in y.upper() or not y:
+            raise ValueError("quota finita")
+        out.append(y)
+    return " ".join(out)
+
+
+def traduci(x):
+    """Testo italiano, oppure '' se nessuno dei due traduttori funziona."""
+    x = " ".join(x.split())
+    if not x or x in _fatte:
+        return _fatte.get(x, "")
+    y = ""
+    if _rete[0]:
+        try:
+            y = _mymemory(x)
+        except Exception as e:
+            print(f"MyMemory: {type(e).__name__}, passo al traduttore interno")
+            _rete[0] = False        # per questo giro non si insiste
     try:
-        for q in pezzi + [p]:
-            r = requests.get("https://api.mymemory.translated.net/get", params=dict(q=q, langpair="en|it"), headers={"User-Agent": "StockProject-alerts/1.0"}, timeout=15)
-            r.raise_for_status()
-            d = r.json()
-            y = html.unescape(d["responseData"]["translatedText"] or "")
-            if str(d["responseStatus"]) != "200" or d.get("quotaFinished") or "MYMEMORY WARNING" in y.upper() or not y:
-                raise ValueError("quota finita o risposta vuota")
-            out.append(y)
+        y = y or _in_casa(x)
     except Exception as e:
-        print(f"traduzione non riuscita: {type(e).__name__}")
-        return ""
-    _fatte[x] = " ".join(out)
-    return _fatte[x]
+        print(f"::warning::traduzione non riuscita: {type(e).__name__}")
+    if y:
+        _fatte[x] = y
+    return y
 
 
 AZ = {

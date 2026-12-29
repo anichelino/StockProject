@@ -193,7 +193,7 @@ def testi(n, nome, prezzi, soldi):
             if t in prezzi:
                 p, d, m = prezzi[t]
                 r.append(f"Prezzo {nome(t)}: {soldi(p)} ({d:+.1f}% da ieri), {abs(m):.0f}% sotto il massimo di un anno")
-        out.append(("\n".join(r + ["", "La spiegazione e' automatica e vale in generale: apri la notizia prima di decidere. Il prezzo spesso si e' gia' mosso. Non e' un consiglio di acquisto."]), x["link"]))
+        out.append(("\n".join(r + ["", "Traduzione e spiegazione sono automatiche e possono sbagliare: apri la notizia prima di decidere. Il prezzo spesso si e' gia' mosso. Non e' un consiglio di acquisto."]), x["link"]))
     return out
 
 

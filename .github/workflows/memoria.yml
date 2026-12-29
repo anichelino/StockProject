@@ -9,7 +9,7 @@ on:
     - cron: "40 4 * * *"
   push:                # anche quando cambia il programma
     branches: [main]
-    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/scatti.py, panico/lampo.py, panico/lunghi.py, panico/notizie.py, panico/politica.py, panico/bolle.py, panico/bolle.json, panico/spiega.py, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
+    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/scatti.py, panico/lampo.py, panico/lunghi.py, panico/notizie.py, panico/politica.py, panico/bolle.py, panico/bolle.json, panico/spiega.py, panico/traduttore.sh, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
 
 permissions:
   contents: write
@@ -28,7 +28,22 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -q yfinance pandas numpy requests lxml pypdf
+      - run: pip install -q yfinance pandas numpy requests lxml pypdf ctranslate2 sentencepiece
+      - uses: actions/cache/restore@v6
+        id: tr
+        with:
+          path: traduttore
+          key: traduttore-v1
+      - name: Prepara il traduttore, solo la prima volta
+        id: prepara
+        if: steps.tr.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: bash panico/traduttore.sh
+      - uses: actions/cache/save@v6
+        if: steps.prepara.outcome == 'success'
+        with:
+          path: traduttore
+          key: traduttore-v1
       - name: Prende archivio e storico
         run: |
           mkdir -p archivio
