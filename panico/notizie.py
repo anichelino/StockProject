@@ -9,6 +9,7 @@ import html, json, pathlib, re, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import requests
+import spiega
 
 UA = {"User-Agent": "StockProject-alerts/1.0"}
 FONTI = {"Reuters": "reuters.com", "Bloomberg": "bloomberg.com", "CNBC": "cnbc.com", "WSJ": "wsj.com", "Financial Times": "ft.com", "AP News": "apnews.com"}
@@ -134,6 +135,8 @@ def raccogli(ore=48):
                 return f.__name__, f(t, k)
             except Exception as e:
                 err = f"{f.__name__} {t}: {type(e).__name__}"
+                if getattr(getattr(e, "response", None), "status_code", 0) == 429:      # troppe richieste: non si insiste
+                    break
                 time.sleep(1.5)
         print(err)
         return f.__name__, None
@@ -175,17 +178,22 @@ def testi(n, nome, prezzi, soldi):
     out = []
     for x in n:
         s = {"+": "🟢 Di solito e' una buona notizia per il prezzo", "-": "🔴 Di solito pesa sul prezzo", "": "⚪ L'effetto sul prezzo puo' andare nei due sensi"}[x["segno"]]
-        r = [f"📰 {' e '.join(nome(t) for t in [x['t']] + x['altri'])}: {x['tipo'].upper()}", "", x["titolo"]]
-        if x.get("testo"):
-            r += ["", f"\"{x['testo']}\""]
-        r += ["", f"Fonte: {FONTE_SEC if x['fonte'] == 'SEC' else x['fonte']}, {x['quando'].tz_convert('Europe/Rome'):%d/%m ore %H:%M}", s]
+        r = [f"📰 {' e '.join(nome(t) for t in [x['t']] + x['altri'])}: {x['tipo'].upper()}", ""]
+        if x["fonte"] == "SEC":         # il titolo e' gia' in italiano, il testo no
+            r.append(x["titolo"])
+            if x.get("testo"):
+                r += ["", f"\"{spiega.traduci(x['testo']) or x['testo']}\""]
+        else:
+            it = spiega.traduci(x["titolo"])
+            r += [it, "", f"Originale: {x['titolo']}"] if it else [x["titolo"], "(traduzione non disponibile adesso)"]
+        r += ["", f"Fonte: {FONTE_SEC if x['fonte'] == 'SEC' else x['fonte']}, {x['quando'].tz_convert('Europe/Rome'):%d/%m ore %H:%M}", "", s, f"💡 COSA PUO' SIGNIFICARE: {spiega.significato(x)}"]
         if x["voce"]:
             r.append("⚠ Per ora e' un'indiscrezione o un'intenzione, non un fatto confermato.")
         for t in [x["t"]] + x["altri"]:
             if t in prezzi:
                 p, d, m = prezzi[t]
                 r.append(f"Prezzo {nome(t)}: {soldi(p)} ({d:+.1f}% da ieri), {abs(m):.0f}% sotto il massimo di un anno")
-        out.append(("\n".join(r + ["", "Il prezzo spesso si e' gia' mosso quando esce la notizia. Non e' un consiglio di acquisto."]), x["link"]))
+        out.append(("\n".join(r + ["", "La spiegazione e' automatica e vale in generale: apri la notizia prima di decidere. Il prezzo spesso si e' gia' mosso. Non e' un consiglio di acquisto."]), x["link"]))
     return out
 
 

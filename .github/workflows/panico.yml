@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -q yfinance pandas numpy requests lxml
+      - run: pip install -q yfinance pandas numpy requests lxml pypdf
 
       - uses: actions/cache/restore@v6
         with:

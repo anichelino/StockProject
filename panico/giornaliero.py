@@ -23,6 +23,9 @@ import lampo as LA
 import lunghi as LU
 import motore as M
 import notizie as NO
+import politica as PO
+import bolle as BO
+import spiega
 import scatti as SC
 import sedute as SE
 import tempi as T
@@ -343,6 +346,37 @@ def controlla_json(nuovi, cart):
             raise ValueError(f"{k}: {f(json.loads(p.read_text()))} casi ieri, {f(nuovi[k])} oggi. Non salvo.")
 
 
+def politica(out, f, ita, nome, ora):
+    """Le decisioni e le operazioni dei deputati degli ultimi mesi: si aggiungono a quelle gia' salvate."""
+    v = json.loads(f.read_text()) if f.exists() else dict(decisioni=[], deputati=[], letti=[])
+    n, _ = PO.raccogli()
+    visti = [dict(tema=x[1], titolo=x[2], link=x[4], q=pd.Timestamp(x[0] * 60, unit="s", tz="UTC").isoformat()) for x in v["decisioni"]]
+    for q in pd.date_range(ora - pd.Timedelta(days=6), ora, freq="30min"):
+        for x in PO.scegli([x for x in n if x["quando"] <= q], visti, q):
+            t = PO.corto(x["titolo"])
+            v["decisioni"].append([int(x["quando"].timestamp() // 60), x["tema"], t, x["fonte"], x["link"], ita(t), PO.significato(x), [nome(k) for k in x["titoli"]]])
+    v["decisioni"] = sorted(v["decisioni"], key=lambda x: -x[0])[:100]
+    m = []
+    for anno in [ora.year] + ([ora.year - 1] if ora.month <= 3 else []):
+        try:
+            m += PO.moduli(anno)
+        except requests.HTTPError:
+            print(f"moduli dei deputati {anno}: elenco non disponibile")
+    m = [x for x in m if x["pub"] >= ora.tz_localize(None) - pd.Timedelta(days=90)]
+    letti = set(v["letti"])
+    for x in [x for x in m if x["id"] not in letti][:200]:
+        try:
+            o = PO.operazioni(x, LU.SOGLIE)
+        except Exception as e:
+            print(f"modulo {x['id']}: {type(e).__name__}")
+            continue
+        letti.add(x["id"])
+        v["deputati"] += [[str(x["pub"].date()), f"{x['chi']} ({x['stato']})", nome(y["t"]), y["op"], y["opzione"], PO.somma(y), str(y["data"].date()), PO.pdf(x)] for y in o or []]
+    v["letti"] = sorted(letti & {x["id"] for x in m}) if m else v["letti"]
+    v["deputati"] = sorted(v["deputati"], key=lambda x: (x[0], x[6]), reverse=True)[:200]
+    out["politica"] = v
+
+
 def main(archivio, storico):
     ora, storico = pd.Timestamp.now("UTC"), pathlib.Path(storico)
     az, n1 = azioni(storico / "azioni", ora)
@@ -365,15 +399,35 @@ def main(archivio, storico):
     out["lunghi"] = LU.riassunto({**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t))
     if len(out["lunghi"]["titoli"]) != len(LU.SOGLIE):
         raise ValueError(f"crolli lunghi: {len(out['lunghi']['titoli'])} titoli su {len(LU.SOGLIE)}")
+    lun = {**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}
+    nome = lambda t: LA.NUOVE.get(t) or NOMI.get(t, t)
+    out["bolle"] = dict(numeri=BO.DATI, cali=BO.CALI, titoli={t: dict(nome=nome(t), g=BO.gruppo(t), **BO.adesso(t, lun[t].Close.dropna())) for t in LU.SOGLIE if t in lun})
+    fatte = storico / "traduzioni.json"
+    tr = json.loads(fatte.read_text()) if fatte.exists() else {}
+    resto = [4000]          # caratteri al giorno, sotto il limite gratuito
+
+    def ita(x):
+        if x not in tr and len(x) <= resto[0]:
+            resto[0] -= len(x)
+            if y := spiega.traduci(x):
+                tr[x] = y
+            else:
+                resto[0] = 0        # quota finita: si riprova domani
+        return tr.get(x, "")
+    try:
+        politica(out, storico / "dashboard" / "politica.json", ita, nome, ora)
+    except Exception as x:
+        print(f"politica non aggiornata: {type(x).__name__}: {x}")
     try:        # se le fonti non rispondono restano le notizie di ieri
         n, bene = NO.raccogli(24 * 7)
         if bene["giornali"] >= 15:
             visti, u = [], []
             for q in pd.date_range(ora - pd.Timedelta(days=7), ora, freq="30min"):      # le stesse scelte fatte dal vivo
                 u += NO.scegli([x for x in n if x["quando"] <= q], visti, q)
-            out["notizie"] = [[LA.NUOVE.get(x["t"]) or NOMI.get(x["t"], x["t"]), int(x["quando"].timestamp() // 60), x["tipo"], x["segno"], x["voce"], x["titolo"], x["fonte"], x["link"]] for x in u[::-1]]
+            out["notizie"] = [[LA.NUOVE.get(x["t"]) or NOMI.get(x["t"], x["t"]), int(x["quando"].timestamp() // 60), x["tipo"], x["segno"], x["voce"], x["titolo"], x["fonte"], x["link"], "" if x["fonte"] == "SEC" else ita(x["titolo"]), spiega.significato(x)] for x in u[::-1]]
     except Exception as x:
         print(f"notizie non aggiornate: {type(x).__name__}: {x}")
+    fatte.write_text(json.dumps(dict(list(tr.items())[-600:]), ensure_ascii=False))
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
         raise ValueError(f"l'archivio dei 27 titoli e' fermo al {fino}")

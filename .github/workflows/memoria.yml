@@ -9,7 +9,7 @@ on:
     - cron: "40 4 * * *"
   push:                # anche quando cambia il programma
     branches: [main]
-    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/scatti.py, panico/lampo.py, panico/lunghi.py, panico/notizie.py, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
+    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/scatti.py, panico/lampo.py, panico/lunghi.py, panico/notizie.py, panico/politica.py, panico/bolle.py, panico/bolle.json, panico/spiega.py, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -q yfinance pandas numpy requests lxml
+      - run: pip install -q yfinance pandas numpy requests lxml pypdf
       - name: Prende archivio e storico
         run: |
           mkdir -p archivio

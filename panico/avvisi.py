@@ -14,6 +14,9 @@ import impara as I
 import lampo as LA
 import lunghi as LU
 import notizie as NO
+import politica as PO
+import bolle as BO
+import spiega
 import scatti as SC
 import sedute as SE
 import motore as M
@@ -506,6 +509,7 @@ def crolli_lunghi(ora, stato, secco, dati):
         giri.append(("_lunghi_borsa", oggi, b, len(LU.SOGLIE) - len(E_CRYPTO), ora.tz_convert(NY).hour >= 19))
     for chiave, g, b, attesi, ultimo in giri:
         b = {t: d for t, d in b.items() if t in LU.SOGLIE and len(d) and d.index[-1] == g}
+        rialzi_estremi(ora, stato, secco, b, g)
         n = [c for c in LU.nuovi(b) if f"lungo|{c['t']}|{g.date()}" not in stato]
         print(f"Crolli lunghi ({chiave[8:]}, {g.date()}): {len(b)} titoli su {attesi}, {len(n)} avvisi.")
         for c, txt in zip(n, LU.testi(n, titoli, nome_di, soldi)):
@@ -522,6 +526,85 @@ def crolli_lunghi(ora, stato, secco, dati):
             STATO.write_text(json.dumps(stato))
 
 
+def rialzi_estremi(ora, stato, secco, b, g):
+    """Titoli saliti lontanissimo dal vecchio massimo, o che dopo una corsa cosi' iniziano a cedere."""
+    try:
+        n = [c for c in BO.nuovi(b) if f"bolla|{c['t']}|{g.date()}" not in stato]
+        testi = BO.testi(n, nome_di, soldi)
+    except Exception as x:
+        print(f"::warning::rialzi estremi non controllati: {type(x).__name__}: {x}")
+        return
+    print(f"Rialzi estremi ({g.date()}): {len(b)} titoli, {len(n)} avvisi.")
+    for c, txt in zip(n, testi):
+        if secco:
+            print(txt)
+            continue
+        invia(txt)
+        stato[f"bolla|{c['t']}|{g.date()}"] = ora.isoformat()
+        ARCHIVIO.mkdir(exist_ok=True)
+        STATO.write_text(json.dumps(stato))
+
+
+def prezzi_di(titoli):
+    """{titolo: (prezzo, % da ieri, % dal massimo di un anno)}"""
+    out = {}
+    for t, d in a_giorni(titoli).items():
+        if len(d) > 100:
+            c = d.Close
+            out[t] = (float(c.iloc[-1]), float(c.iloc[-1] / c.iloc[-2] - 1) * 100, float(c.iloc[-1] / c.iloc[-(365 if t in E_CRYPTO else 252):].max() - 1) * 100)
+    return out
+
+
+def avvisi_politica(ora, stato, secco):
+    """Decisioni della politica USA (ogni mezz'ora) e operazioni in borsa dichiarate dai deputati (ogni ora)."""
+    if ora.minute % 30 >= 15 and not secco:
+        return
+    f = ARCHIVIO / "politica.json"
+    mem = json.loads(f.read_text()) if f.exists() else {"visti": [], "moduli": None}
+
+    def salva():
+        if not secco:
+            ARCHIVIO.mkdir(exist_ok=True)
+            f.write_text(json.dumps(mem, ensure_ascii=False))
+            stato["politica"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
+            STATO.write_text(json.dumps(stato))
+    n, male = PO.raccogli()
+    print(f"::notice::Politica USA: {len(PO.FONTI) - len(male)} fonti su {len(PO.FONTI)}{' (mancano ' + ', '.join(male) + ')' if male else ''}, {len(n)} notizie utili.")
+    n = PO.scegli(n, mem["visti"], ora)
+    if n:
+        salva()
+        for txt, link in PO.testi(n, nome_di, prezzi_di({t for x in n for t in x["titoli"]}), soldi, spiega.traduci):
+            print(txt, link, "\n") if secco else invia(txt, link)
+    if ora.minute >= 15 and not secco:
+        return
+    m = []
+    for anno in [ora.year] + ([ora.year - 1] if ora.month == 1 else []):
+        try:
+            m += PO.moduli(anno)
+        except requests.HTTPError:          # a inizio gennaio l'elenco nuovo puo' non esserci ancora
+            print(f"moduli dei deputati {anno}: elenco non disponibile")
+    if not m:
+        return
+    recenti = [x for x in m if x["pub"] >= ora.tz_localize(None) - pd.Timedelta(days=30)]
+    if mem["moduli"] is None:       # primo giro: niente arretrati, solo gli ultimi 3 giorni
+        mem["moduli"] = [x["id"] for x in recenti if x["pub"] < ora.tz_localize(None).normalize() - pd.Timedelta(days=3)]
+    nuovi, k = [x for x in recenti if x["id"] not in mem["moduli"]], 0
+    for x in nuovi[:25]:
+        try:
+            o = PO.operazioni(x, LU.SOGLIE)
+        except Exception as e:          # si riprova al giro dopo
+            print(f"modulo {x['id']}: {type(e).__name__}")
+            continue
+        mem["moduli"].append(x["id"])
+        salva()
+        if o:
+            k += 1
+            txt = PO.testo_deputato(x, o, nome_di, prezzi_di({y["t"] for y in o}), soldi)
+            print(txt, PO.pdf(x), "\n") if secco else invia(txt, PO.pdf(x))
+    mem["moduli"] = [i for i in mem["moduli"] if i in {x["id"] for x in recenti}]
+    print(f"::notice::Deputati: {len(nuovi)} moduli nuovi, {k} avvisi.")
+
+
 def avvisi_notizie(ora, stato, secco):
     """Ogni mezz'ora circa: comunicati ufficiali SEC e fatti riportati dai giornali piu' affidabili."""
     if ora.minute % 30 >= 15 and not secco:
@@ -532,11 +615,7 @@ def avvisi_notizie(ora, stato, secco):
     n = NO.scegli(n, visti, ora)
     if not n:
         return
-    prezzi = {}
-    for t, d in a_giorni({t for x in n for t in [x["t"]] + x["altri"]}).items():
-        if len(d) > 100:
-            c = d.Close
-            prezzi[t] = (float(c.iloc[-1]), float(c.iloc[-1] / c.iloc[-2] - 1) * 100, float(c.iloc[-1] / c.iloc[-(365 if t in E_CRYPTO else 252):].max() - 1) * 100)
+    prezzi = prezzi_di({t for x in n for t in [x["t"]] + x["altri"]})
     for x in n:
         if x["fonte"] == "SEC":
             x["testo"] = NO.estratto(x)
@@ -724,6 +803,10 @@ def main(modo):
         avvisi_notizie(ora, stato, modo == "secco")
     except Exception as x:
         print(f"::warning::notizie non controllate: {type(x).__name__}: {x}")
+    try:
+        avvisi_politica(ora, stato, modo == "secco")
+    except Exception as x:
+        print(f"::warning::politica non controllata: {type(x).__name__}: {x}")
     try:
         rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:
