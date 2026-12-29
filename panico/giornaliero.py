@@ -4,11 +4,11 @@
 
 ARCHIVIO: ramo panico-dati (27 titoli, prezzi a giorni e a ore, modello). Qui si legge soltanto.
 STORICO: ramo panico-storico, che questo programma aggiorna:
-  azioni/      32 azioni USA + S&P 500, a giorni dal 1990 e a ore da febbraio 2024
+  azioni/      32 azioni USA + S&P 500, a giorni dal 1962 (dove esistono) e a ore da febbraio 2024
   crypto/      5 crypto a 15 minuti dal 2017, un file per anno (cosi' ogni giorno cambia solo l'ultimo)
   dashboard/   i json della dashboard, ricalcolati con tutti i dati fino a oggi
   diario.csv   una riga al giorno: cosa e' entrato
-Gli avvisi contano gia' da soli gli esiti dal vivo (archivio/veloci.json, archivio/lenti.json); da qui prendono solo
+Gli avvisi contano gia' da soli gli esiti dal vivo (archivio/veloci.json, archivio/sedute.json); da qui prendono solo
 i numeri delle risalite notturne, una volta al giorno (avvisi.py, risalite_nuove).
 """
 import json, pathlib, sys, time
@@ -19,13 +19,12 @@ import yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import avvisi as A
 import impara as I
-import lento as LE
 import motore as M
+import sedute as SE
 import veloce as V
 from titoli import AZIONI, CLASSE, E_CRYPTO, TUTTI
 
 QUI = pathlib.Path(__file__).parent
-SV = np.lib.stride_tricks.sliding_window_view
 AZ = json.loads((QUI / "rimbalzo.json").read_text())["azioni"]
 NOMI = {**A.NOME, **A.NOMI_USA}
 q1 = lambda v: None if v is None or pd.isna(v) else round(float(v), 1)
@@ -125,16 +124,17 @@ def crypto(cart, ora):
 
 
 # ---------------------------------------------------------------- dashboard
-def tocca(d, H):
-    """Quota di momenti qualunque in cui il prezzo tocca +3% entro H barre."""
+def tocca(d, H, G=3):
+    """Quota di momenti qualunque in cui il prezzo tocca +G% entro H barre."""
     O, Hi = d.Open.to_numpy(float), d.High.to_numpy(float)
-    return float((SV(Hi, H).max(axis=1) >= O[:len(O) - H + 1] * 1.03).mean())
+    return float((pd.Series(Hi).rolling(H).max().to_numpy()[H - 1:] >= O[:len(O) - H + 1] * (1 + G / 100)).mean())
 
 
 def fai_veloci(barre, spy):
     """barre: {ticker: tabella}, crypto a 15 minuti e azioni a ore"""
     vecchi, S, tutti = json.loads((QUI / "veloci.json").read_text()), {}, []
     fino = max(d.index[-1] for d in barre.values())
+    dieci = {(t, h): tocca(d, h * 4, 10) for t, d in barre.items() if t in E_CRYPTO for h in V.TAPPE10}
     for cod, (cl, _, _, _, H, *_) in V.REGOLE.items():
         T = [t for t in barre if (t in E_CRYPTO) == (cl == "crypto")]
         e = pd.DataFrame([x for t in T for x in V.casi(t, barre[t], cod, spy)])
@@ -144,27 +144,23 @@ def fai_veloci(barre, spy):
                       norm=round(float(e.t.map(nn).mean()), 3), sotto=q1(e.sotto.median()), sotto10=q1(e.sotto.quantile(.1)), peggio=q1(e.sotto.min()), persi=q1(e[~e.ok].fine.median()),
                       ore=float(e[e.ok].ore.median()), giorni=int(e.scatto.dt.date.nunique()), prima_giu=round(float((e.sotto <= -3).mean()), 2),
                       anno=int((e.scatto >= fino - pd.DateOffset(years=1)).sum()))
+        if cl == "crypto":      # +10%: solo i casi con 30 giorni di prezzi dopo
+            z = e[e.dieci.notna()]
+            zr = z[z.scatto >= "2022"]
+            S[cod]["dieci"] = dict(n=len(z), entro={str(h): int((z.dieci <= h).sum()) for h in V.TAPPE10}, rec_n=len(zr), rec=int((zr.dieci <= V.TAPPE10[-1]).sum()),
+                                   norm={str(h): round(float(np.mean([dieci[t, h] for t in z.t])), 3) for h in V.TAPPE10})
         tutti.append(e)
     e = pd.concat(tutti).sort_values("scatto", ascending=False)
     return dict(regole=S, casi=[[NOMI.get(x.t, x.t), x.regola, minuti(x.inizio), minuti(x.scatto), round(x.calo, 1), minuti(x.tocco), x.ore if x.ok else None, round(x.sotto, 1), round(x.fine, 1)] for x in e.itertuples()])
 
 
-def fai_lenti(D, sp):
-    vecchi, S, tutti = json.loads((QUI / "lenti.json").read_text()), {}, []
-    nn = {t: {h: tocca(d, h) for h, _ in LE.TAPPE} for t, d in D.items()}
-    for cod in LE.REGOLE:
-        e = pd.DataFrame([x for t, d in D.items() for x in LE.casi(t, d, cod, sp)])
-        e["ok"] = e.ok.astype(bool)
-        r = e[e.scatto >= "2020"]
-        en = lambda g, h: int((g.ok & (g.sedute <= h)).sum())
-        # la controprova sulle 30 aziende deboli (deb_*) resta quella dello studio
-        S[cod] = dict(vecchi[cod], n=len(e), ok=int(e.ok.sum()), entro={str(h): en(e, h) for h, _ in LE.TAPPE}, norm={str(h): round(float(e.t.map(lambda t: nn[t][h]).mean()), 3) for h, _ in LE.TAPPE},
-                      rec_n=len(r), rec_ok=int(r.ok.sum()), rec10=en(r, 10), sotto=q1(e.sotto.median()), sotto10=q1(e.sotto.quantile(.1)), peggio=q1(e.sotto.min()), persi=q1(e[~e.ok].fine.median()),
-                      giorni=int(e.scatto.nunique()), prima3=round(float((e.sotto <= -3).mean()), 2))
-        tutti += [x for t, d in D.items() for x in LE.casi(t, d, cod, sp, True)]
-    tutti.sort(key=lambda x: x["scatto"], reverse=True)
-    return dict(regole=S, casi=[[NOMI.get(x["t"], x["t"]), x["regola"], giorno(x["inizio"]), giorno(x["scatto"]), round(x["calo"], 1), giorno(x["tocco"]),
-                                 x["sedute"] if x["ok"] else None if x["ok"] is None else 0, round(x["sotto"], 1), round(x["fine"], 1)] for x in tutti])
+def fai_sedute(D, sp):
+    vecchi = json.loads((QUI / "sedute.json").read_text())
+    S, tutti = SE.riassunto(D, sp)
+    # la controprova sulle 30 aziende deboli (deb, deb_n) resta quella dello studio
+    return dict(regole={k: {**vecchi[k], **v} for k, v in S.items()},
+                casi=[[NOMI.get(x["t"], x["t"]), x["regola"], giorno(x["inizio"]), giorno(x["scatto"]), round(x["calo"], 1), giorno(x["tocco"]),
+                       x["sedute"] if x["ok"] else None if x["ok"] is None else 0, round(x["sotto"], 1), round(x["fine"], 1)] for x in tutti])
 
 
 def fai_risalite(D, ora):
@@ -235,7 +231,7 @@ def fai_titoli(archivio, ora):
 
 def controlla_json(nuovi, cart):
     """Meglio la dashboard di ieri che una sbagliata: i casi passati non possono sparire."""
-    conta = {"veloci": lambda d: len(d["casi"]), "lenti": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "notte": lambda d: sum(map(len, d["notti"].values())),
+    conta = {"veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "notte": lambda d: sum(map(len, d["notti"].values())),
              "riassunto": lambda d: sum(r["n"] for r in d["regole"])}
     for k, f in conta.items():
         p = cart / f"{k}.json"
@@ -251,7 +247,7 @@ def main(archivio, storico):
     out, fino = fai_titoli(archivio, ora)
     g = {t: az[t, "1d"] for t in AZ}
     out["veloci"] = fai_veloci({**cr, **{t: az[t, "1h"] for t in AZ}}, az["SPY", "1h"].Close)
-    out["lenti"] = fai_lenti(g, az["^GSPC", "1d"].Close)
+    out["sedute"] = fai_sedute(g, az["^GSPC", "1d"].Close)
     out["risalite"] = fai_risalite(g, ora)
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
@@ -259,13 +255,14 @@ def main(archivio, storico):
     cart = storico / "dashboard"
     cart.mkdir(exist_ok=True)
     controlla_json(out, cart)
+    (cart / "lenti.json").unlink(missing_ok=True)      # sostituito da sedute.json
     for k, d in out.items():
         (cart / f"{k}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     f = storico / "diario.csv"
     if not f.exists():
-        f.write_text("quando,ultima_seduta,barre_azioni,barre_crypto,casi_cali,casi_veloci,casi_settimane,casi_notte\n")
+        f.write_text("quando,ultima_seduta,barre_azioni,barre_crypto,casi_cali,casi_veloci,casi_sedute,casi_notte\n")
     with f.open("a") as h:
-        h.write(",".join(map(str, (out["aggiornato"]["quando"], out["aggiornato"]["borsa"], n1, n2, sum(r["n"] for r in out["riassunto"]["regole"]), len(out["veloci"]["casi"]), len(out["lenti"]["casi"]), len(out["risalite"]["casi"])))) + "\n")
+        h.write(",".join(map(str, (out["aggiornato"]["quando"], out["aggiornato"]["borsa"], n1, n2, sum(r["n"] for r in out["riassunto"]["regole"]), len(out["veloci"]["casi"]), len(out["sedute"]["casi"]), len(out["risalite"]["casi"])))) + "\n")
     print(f.read_text())
 
 

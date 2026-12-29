@@ -15,8 +15,9 @@ import motore as M
 G = 3.0
 # codice: (classe, etichetta, barre finestra, calo %, barre orizzonte, barre di ritardo, barre per ora). Prima le piu' forti.
 REGOLE = {"c15": ("crypto", "5 ore", 20, 15, 96, 1, 4), "c20": ("crypto", "24 ore", 96, 20, 96, 1, 4),
-          "c10": ("crypto", "5 ore", 20, 10, 96, 1, 4), "a10": ("azioni", "5 ore di borsa", 5, 10, 14, 0, 1)}
-TAPPE = {"crypto": (1, 3, 6, 12, 24), "azioni": (1, 3, 7, 14)}
+          "c10": ("crypto", "5 ore", 20, 10, 96, 1, 4), "a10": ("azioni", "5 ore di borsa", 5, 10, 7, 0, 1)}
+TAPPE = {"crypto": (1, 3, 6, 12, 24), "azioni": (1, 3, 7)}
+TAPPE10 = (24, 168, 720)       # crypto, +10%: ore
 SPY_GIU = -1.0
 QUARTO = pd.Timedelta(minutes=15)
 NY = "America/New_York"
@@ -52,9 +53,13 @@ def casi(t, d, cod, spy=None):
         p = O[a]
         s = np.flatnonzero(Hi[a:a + H] >= p * (1 + G / 100))
         j = s[0] if len(s) else H - 1
+        dieci = None
+        if cl == "crypto" and a + TAPPE10[-1] * perora <= n:
+            z = np.flatnonzero(Hi[a:a + TAPPE10[-1] * perora] >= p * 1.1)
+            dieci = (z[0] + 1) / perora if len(z) else 9999.0
         out.append(dict(t=t, regola=cod, inizio=fine_barra(T[q], cl), scatto=fine_barra(T[i], cl), calo=(C[i] / C[q] - 1) * 100, da=p, ok=bool(len(s)),
                         ore=(j + 1) / perora, tocco=fine_barra(T[a + j], cl) if len(s) else None, sotto=(L[a:a + j + 1].min() / p - 1) * 100,
-                        fine=G if len(s) else (C[a + H - 1] / p - 1) * 100))
+                        fine=G if len(s) else (C[a + H - 1] / p - 1) * 100, dieci=dieci))
         libero = a + j
     return out
 
@@ -174,6 +179,9 @@ def testo(c, stat, mem, nome, soldi, fuso="Europe/Rome"):
          f"Dopo crolli cosi' (almeno {X}%{'' if cl == 'crypto' else ', con il mercato in calo'}) il prezzo ha toccato +3%:"]
     r += [f"- entro {h} {'ora' if h == 1 else 'ore'}{di}: {k / n * 100:.0f}%" for h, k in entro.items()]
     r.append(f"In tutto {ok} casi su {n} {s['dal']}; {s['rec_nome']} {s['rec_ok']} su {s['rec_n']}. In un momento qualunque: {s['norm'] * 100:.0f}%.")
+    if "dieci" in s:
+        x = s["dieci"]
+        r.append("+10%: " + ", ".join(f"entro {e} {x['entro'][h] / x['n'] * 100:.0f}% ({x['norm'][h] * 100:.0f}%)" for h, e in (("24", "1 giorno"), ("168", "1 settimana"), ("720", "1 mese"))) + ". Tra parentesi, di solito.")
     if nv:
         r.append(f"Avvisi seguiti dal vivo: {okv} riusciti su {nv}.")
     r += ["", f"Il rischio: prima del +3% e' sceso di un altro {abs(s['sotto']):.1f}% (tipico), oltre il {abs(s['sotto10']):.0f}% in un caso su 10. "

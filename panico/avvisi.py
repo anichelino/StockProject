@@ -11,7 +11,7 @@ import json, os, pathlib, sys, time
 import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
-import lento as LE
+import sedute as SE
 import motore as M
 import veloce as V
 from titoli import AZIONI, CATEGORIA, CLASSE, E_CRYPTO, MATERIE, NOME, TUTTI, riferimento
@@ -372,22 +372,22 @@ def rimbalzi_veloci(ora, stato, secco):
         STATO.write_text(json.dumps(stato))
 
 
-def rimbalzi_lenti(ora, stato, secco):
-    """Una volta al giorno, dopo la chiusura: azioni molto sotto il massimo che in passato hanno quasi sempre dato un +3%."""
-    oggi = LE.seduta(ora)
-    if oggi is None or stato.get("_lenti") == str(oggi.date()):
+def rimbalzi_sedute(ora, stato, secco):
+    """Una volta al giorno, dopo la chiusura: crolli dopo i quali spesso e' arrivato +3% in una seduta o +10% in una o piu' sedute."""
+    oggi = SE.seduta(ora)
+    if oggi is None or stato.get("_sedute") == str(oggi.date()):
         return
-    barre, sp = LE.scarica(RIMB["azioni"], oggi)
+    barre, sp = SE.scarica(RIMB["azioni"], oggi)
     if sp is None or len(barre) < 25:
-        print(f"rimbalzi in settimane: dati di oggi non ancora pronti ({len(barre)} azioni)")
+        print(f"rimbalzi in sedute: dati di oggi non ancora pronti ({len(barre)} azioni)")
         return
-    f = ARCHIVIO / "lenti.json"
-    mem = LE.leggi(f)
+    f = ARCHIVIO / "sedute.json"
+    mem = SE.leggi(f)
     prima = json.dumps(mem)
-    LE.segui(mem, barre)
-    n = LE.nuovi(mem, barre, sp)
-    print(f"Rimbalzi in settimane: {len(barre)} azioni controllate, {len(n)} avvisi, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
-    for txt in LE.testi(n, json.loads((QUI / "lenti.json").read_text()), mem, lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi):
+    SE.segui(mem, barre)
+    n = SE.nuovi(mem, barre, sp)
+    print(f"Rimbalzi in sedute: {len(barre)} azioni controllate, {len(n)} avvisi, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
+    for txt in SE.testi(n, json.loads((QUI / "sedute.json").read_text()), mem, lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi):
         print(txt) if secco else invia(txt)
     if secco:
         return
@@ -396,9 +396,9 @@ def rimbalzi_lenti(ora, stato, secco):
         f.write_text(json.dumps(mem))
     # se manca qualche azione si riprova al giro dopo, fino alle 19 di New York
     if len(barre) == len(RIMB["azioni"]) or ora.tz_convert(NY).hour >= 19:
-        stato["_lenti"] = str(oggi.date())
+        stato["_sedute"] = str(oggi.date())
     elif json.dumps(mem) != prima:
-        stato["_lenti_parziale"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
+        stato["_sedute_parziale"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
     STATO.write_text(json.dumps(stato))
 
 
@@ -451,9 +451,9 @@ def main(modo):
     except Exception as x:      # non deve fermare il resto
         print(f"rimbalzi veloci non controllati: {type(x).__name__}: {x}")
     try:
-        rimbalzi_lenti(ora, stato, modo == "secco")
+        rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:
-        print(f"rimbalzi in settimane non controllati: {type(x).__name__}: {x}")
+        print(f"rimbalzi in sedute non controllati: {type(x).__name__}: {x}")
     n = notte(dati, aperture, ora, stato)
     if n:
         txt = testo_notte(n)
