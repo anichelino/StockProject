@@ -409,10 +409,15 @@ def scarica_lampo(gruppi, ora):
     if h >= 15.4:       # il calo di un giorno si guarda negli ultimi minuti, quando il prezzo e' quasi quello di chiusura
         giri.append(("1d", tick, dict(period="3mo", interval="1d")))
     for tf, tt, k in giri:
-        x = f(tt, **k)
-        for t in tt:
-            d = x[t][COL[:4]].dropna() if t in x.columns.get_level_values(0) else pd.DataFrame()
-            if tf != "1d" and len(d):
+        x, z = f(tt, **k), {}
+        for _ in range(3):          # Yahoo a volte salta qualche titolo: si richiedono solo quelli
+            z.update({t: d for t in tt if t not in z and t in x.columns.get_level_values(0) and len(d := x[t][COL[:4]].dropna())})
+            if len(z) == len(tt):
+                break
+            time.sleep(1)
+            x = f([t for t in tt if t not in z], **k)
+        for t, d in z.items():
+            if tf != "1d":
                 l = d.index.tz_convert(NY)
                 d = d[(l.hour * 60 + l.minute >= 570) & (l.hour < 16)]
             if not len(d) or (d.index[-1].date() if tf == "1d" else d.index[-1].tz_convert(NY).date()) != oggi:        # festivo o dati mancanti
