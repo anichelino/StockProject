@@ -13,6 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
 import sedute as SE
 import motore as M
+import tempi as T
 import veloce as V
 from titoli import AZIONI, CATEGORIA, CLASSE, E_CRYPTO, MATERIE, NOME, TUTTI, riferimento
 
@@ -270,6 +271,33 @@ def risalite_nuove():
             print("numeri delle risalite notturne aggiornati")
     except Exception as x:
         print(f"numeri delle risalite notturne non aggiornati: {type(x).__name__}: {x}")
+
+
+TEMPI = ARCHIVIO / "tempi_segnali.json"
+URL_TEMPI = URL_RISALITE.replace("risalite.json", "tempi.json")
+
+
+def tempi_nuovi():
+    """Segnali e tempi ricalcolati stanotte da giornaliero.py. Se manca qualcosa restano quelli di prima."""
+    try:
+        r = requests.get(URL_TEMPI, timeout=20)
+        r.raise_for_status()
+        d = {k: r.json()[k] for k in ("prova", "segnali")}
+        if len(d["segnali"]) >= 40 and sum(map(len, d["segnali"].values())) >= 15:
+            TEMPI.write_text(json.dumps(d))
+            print("tempi di risalita aggiornati")
+    except Exception as x:
+        print(f"tempi di risalita non aggiornati: {type(x).__name__}: {x}")
+
+
+_borsa = {}
+
+
+def scarica_borsa(oggi):
+    """Le 32 azioni e l'S&P 500, una volta sola per giro."""
+    if oggi not in _borsa:
+        _borsa[oggi] = SE.scarica(RIMB["azioni"], oggi)
+    return _borsa[oggi]
 NOMI_USA = {"TSLA": "Tesla", "BRK-B": "Berkshire Hathaway", "LLY": "Eli Lilly", "UNH": "UnitedHealth", "NFLX": "Netflix", "LMT": "Lockheed Martin",
             "UPS": "UPS", "VZ": "Verizon", "NEE": "NextEra Energy", "UBER": "Uber", "PLTR": "Palantir", "COIN": "Coinbase", "MRNA": "Moderna",
             "SAP": "SAP", "HSBC": "HSBC", "RHHBY": "Roche"}
@@ -377,7 +405,7 @@ def rimbalzi_sedute(ora, stato, secco):
     oggi = SE.seduta(ora)
     if oggi is None or stato.get("_sedute") == str(oggi.date()):
         return
-    barre, sp = SE.scarica(RIMB["azioni"], oggi)
+    barre, sp = scarica_borsa(oggi)
     if sp is None or len(barre) < 25:
         print(f"rimbalzi in sedute: dati di oggi non ancora pronti ({len(barre)} azioni)")
         return
@@ -400,6 +428,41 @@ def rimbalzi_sedute(ora, stato, secco):
     elif json.dumps(mem) != prima:
         stato["_sedute_parziale"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
     STATO.write_text(json.dumps(stato))
+
+
+def rimbalzi_tempi(ora, stato, secco, dati):
+    """Una volta al giorno per gruppo: cali di giorni o mesi, col tempo che serve di solito per +3% e +10%."""
+    base = json.loads((TEMPI if TEMPI.exists() else QUI / "tempi.json").read_text())
+    ieri, oggi = ora.tz_localize(None).normalize() - pd.Timedelta(days=1), SE.seduta(ora)
+    giri = []
+    if stato.get("_tempi_crypto") != str(ieri.date()):      # la giornata delle crypto finisce a mezzanotte UTC
+        b = {t: dati[t, "1d"] for t in sorted(E_CRYPTO) if (t, "1d") in dati}
+        b = {t: d[d.index <= ieri] for t, d in b.items()}
+        giri.append(("_tempi_crypto", ieri, {t: d for t, d in b.items() if len(d) and d.index[-1] == ieri}, len(E_CRYPTO), ora.hour >= 12))
+    if oggi is not None and stato.get("_tempi_borsa") != str(oggi.date()):
+        b = dict(scarica_borsa(oggi)[0])
+        b.update({t: dati[t, "1d"] for t, *_ in MATERIE if (t, "1d") in dati and dati[t, "1d"].index[-1] == oggi})
+        giri.append(("_tempi_borsa", oggi, b, len(RIMB["azioni"]) + len(MATERIE), ora.tz_convert(NY).hour >= 19))
+    f = ARCHIVIO / "tempi.json"
+    for chiave, g, barre, attesi, ultimo in giri:
+        mem = T.leggi(f)
+        prima = json.dumps(mem)
+        T.segui(mem, barre)
+        n = T.nuovi(mem, barre, base["segnali"])
+        print(f"Tempi di risalita ({chiave[7:]}, {g.date()}): {len(barre)} titoli su {attesi}, {len(n)} segnali, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
+        for txt in T.testi(n, base["prova"], mem, lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi):
+            print(txt) if secco else invia(txt)
+        if secco:
+            continue
+        ARCHIVIO.mkdir(exist_ok=True)
+        if json.dumps(mem) != prima:
+            f.write_text(json.dumps(mem))
+        # se manca qualche titolo si riprova al giro dopo, ma non all'infinito
+        if len(barre) == attesi or ultimo:
+            stato[chiave] = str(g.date())
+        elif json.dumps(mem) != prima:
+            stato[chiave + "_parziale"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
+        STATO.write_text(json.dumps(stato))
 
 
 def invia(txt):
@@ -454,6 +517,10 @@ def main(modo):
         rimbalzi_sedute(ora, stato, modo == "secco")
     except Exception as x:
         print(f"rimbalzi in sedute non controllati: {type(x).__name__}: {x}")
+    try:
+        rimbalzi_tempi(ora, stato, modo == "secco", dati)
+    except Exception as x:
+        print(f"tempi di risalita non controllati: {type(x).__name__}: {x}")
     n = notte(dati, aperture, ora, stato)
     if n:
         txt = testo_notte(n)
@@ -498,6 +565,7 @@ def impara(dati, ora):
     u = {}
     if ora.hour == 6:       # basta una volta al giorno
         risalite_nuove()
+        tempi_nuovi()
         u = {t: d for t, *_ in AZIONI if (d := date_utili(t)) is not None and len(d)}
     m = I.aggiorna(ARCHIVIO, dati, u, ora)
     print(f"Modello ricalcolato: {sum(r['attiva'] for r in m['regole'])} regole attive, {sum(r['n'] for r in m['regole'])} casi.")

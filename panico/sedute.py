@@ -92,7 +92,7 @@ def seduta(ora):
 
 
 def scarica(azioni, oggi):
-    x = yf.download(azioni + ["^GSPC"], period="1y", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
+    x = yf.download(azioni + ["^GSPC"], period="2y", interval="1d", group_by="ticker", auto_adjust=False, progress=False, threads=True)
     out = {}
     for t in azioni + ["^GSPC"]:
         if t in x.columns.get_level_values(0):

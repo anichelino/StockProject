@@ -21,11 +21,13 @@ import avvisi as A
 import impara as I
 import motore as M
 import sedute as SE
+import tempi as T
 import veloce as V
 from titoli import AZIONI, CLASSE, E_CRYPTO, TUTTI
 
 QUI = pathlib.Path(__file__).parent
 AZ = json.loads((QUI / "rimbalzo.json").read_text())["azioni"]
+TUTTI_T = [t for t, *_ in TUTTI]
 NOMI = {**A.NOME, **A.NOMI_USA}
 q1 = lambda v: None if v is None or pd.isna(v) else round(float(v), 1)
 giorno = lambda x: None if x is None or pd.isna(x) else str(x.date())
@@ -163,6 +165,17 @@ def fai_sedute(D, sp):
                        x["sedute"] if x["ok"] else None if x["ok"] is None else 0, round(x["sotto"], 1), round(x["fine"], 1)] for x in tutti])
 
 
+def fai_tempi(D, archivio, ora):
+    """Tempo reale per +3% e +10%, titolo per titolo: 32 azioni, 5 crypto e 6 materie prime."""
+    dati, _ = I.leggi(archivio)
+    altri = {t: dati[t, "1d"] for t in TUTTI_T if CLASSE[t] != "azioni"}
+    # la barra di oggi delle crypto non e' ancora finita
+    altri = {t: d[d.index + pd.Timedelta(days=1) <= ora.tz_localize(None)] if t in E_CRYPTO else d for t, d in altri.items()}
+    r = T.riassunto({**D, **altri}, {**{t: "azioni" for t in D}, **{t: CLASSE[t] for t in altri}}, ora.tz_localize(None))
+    base = json.loads((QUI / "tempi.json").read_text())
+    return dict(prova=base["prova"], scala=T.TESTO, cali=T.CALI, finestre={k: v[0] for k, v in T.FINESTRE.items()}, titoli={t: dict(nome=NOMI.get(t, t), **x) for t, x in r.items()}, segnali=T.solo_segnali(r))
+
+
 def fai_risalite(D, ora):
     """Brutta giornata e poi risalita nella notte, titolo ben sotto il massimo di un anno."""
     R = []
@@ -231,7 +244,8 @@ def fai_titoli(archivio, ora):
 
 def controlla_json(nuovi, cart):
     """Meglio la dashboard di ieri che una sbagliata: i casi passati non possono sparire."""
-    conta = {"veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "notte": lambda d: sum(map(len, d["notti"].values())),
+    conta = {"veloci": lambda d: len(d["casi"]), "sedute": lambda d: len(d["casi"]), "risalite": lambda d: len(d["casi"]), "tempi": lambda d: sum(n for t in d["titoli"].values() for g in t["tab"].values() for f in g.values() for _, n in f),
+             "notte": lambda d: sum(map(len, d["notti"].values())),
              "riassunto": lambda d: sum(r["n"] for r in d["regole"])}
     for k, f in conta.items():
         p = cart / f"{k}.json"
@@ -249,6 +263,7 @@ def main(archivio, storico):
     out["veloci"] = fai_veloci({**cr, **{t: az[t, "1h"] for t in AZ}}, az["SPY", "1h"].Close)
     out["sedute"] = fai_sedute(g, az["^GSPC", "1d"].Close)
     out["risalite"] = fai_risalite(g, ora)
+    out["tempi"] = fai_tempi(g, archivio, ora)
     out["aggiornato"] = dict(quando=ora.strftime("%Y-%m-%dT%H:%MZ"), borsa=str(az["^GSPC", "1d"].index[-1].date()), crypto=max(d.index[-1] for d in cr.values()).strftime("%Y-%m-%dT%H:%MZ"))
     if ora - fino > pd.Timedelta(days=2):
         raise ValueError(f"l'archivio dei 27 titoli e' fermo al {fino}")
