@@ -9,7 +9,7 @@ on:
     - cron: "40 4 * * *"
   push:                # anche quando cambia il programma
     branches: [main]
-    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
+    paths: [panico/giornaliero.py, panico/sedute.py, panico/tempi.py, panico/scatti.py, panico/veloce.py, dashboard/**, .github/workflows/memoria.yml]
 
 permissions:
   contents: write

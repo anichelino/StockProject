@@ -23,8 +23,8 @@ SCALA = [("1 giorno", 1, 1), ("2 giorni", 2, 2), ("3 giorni", 3, 3), ("1 settima
          ("3 anni", 756, 1095), ("5 anni", 1260, 1825)]
 TESTO = [s[0] for s in SCALA]
 PASSI = {False: np.array([s[1] for s in SCALA]), True: np.array([s[2] for s in SCALA])}      # True = crypto
-# avvisi solo se il tempo e' utile: +3% entro 6 mesi, +10% entro 1 anno
-MAX_AVVISO = {3: TESTO.index("6 mesi"), 10: TESTO.index("1 anno")}
+# avvisi: +3% per tutti i titoli che hanno un segnale; per i rialzi grandi ci sono gli avvisi di scatti.py
+MAX_AVVISO = {3: 99, 10: -1}
 RECENTE = "2012"
 
 

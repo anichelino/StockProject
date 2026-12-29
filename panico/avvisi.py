@@ -11,6 +11,7 @@ import json, os, pathlib, sys, time
 import pandas as pd, requests, yfinance as yf
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import impara as I
+import scatti as SC
 import sedute as SE
 import motore as M
 import tempi as T
@@ -273,7 +274,7 @@ def risalite_nuove():
         print(f"numeri delle risalite notturne non aggiornati: {type(x).__name__}: {x}")
 
 
-TEMPI = ARCHIVIO / "tempi_segnali.json"
+TEMPI, SCATTI = ARCHIVIO / "tempi_segnali.json", ARCHIVIO / "scatti_segnali.json"
 URL_TEMPI = URL_RISALITE.replace("risalite.json", "tempi.json")
 
 
@@ -286,6 +287,12 @@ def tempi_nuovi():
         if len(d["segnali"]) >= 40 and sum(map(len, d["segnali"].values())) >= 15:
             TEMPI.write_text(json.dumps(d))
             print("tempi di risalita aggiornati")
+        r = requests.get(URL_TEMPI.replace("tempi.json", "scatti.json"), timeout=20)
+        r.raise_for_status()
+        d = dict(prova=r.json()["prova"], segnali={t: x["s"] for t, x in r.json()["titoli"].items()}, simili={t: x["simili"] for t, x in r.json()["titoli"].items()})
+        if sum(1 for x in d["segnali"].values() if x) >= 40:
+            SCATTI.write_text(json.dumps(d))
+            print("segnali delle risalite improvvise aggiornati")
     except Exception as x:
         print(f"tempi di risalita non aggiornati: {type(x).__name__}: {x}")
 
@@ -430,9 +437,24 @@ def rimbalzi_sedute(ora, stato, secco):
     STATO.write_text(json.dumps(stato))
 
 
+def scarica_vix():
+    """Indice della paura; se manca si va avanti senza, solo coi segnali che non lo usano."""
+    for _ in range(3):
+        try:
+            d = yf.Ticker("^VIX").history(period="2y", interval="1d", auto_adjust=False).Close.dropna()
+            if len(d) > 100:
+                d.index = d.index.tz_localize(None).normalize()
+                return d
+        except Exception as x:
+            print(f"VIX: {type(x).__name__}")
+        time.sleep(2)
+    return None
+
+
 def rimbalzi_tempi(ora, stato, secco, dati):
     """Una volta al giorno per gruppo: cali di giorni o mesi, col tempo che serve di solito per +3% e +10%."""
     base = json.loads((TEMPI if TEMPI.exists() else QUI / "tempi.json").read_text())
+    bs = json.loads((SCATTI if SCATTI.exists() else QUI / "scatti.json").read_text())
     ieri, oggi = ora.tz_localize(None).normalize() - pd.Timedelta(days=1), SE.seduta(ora)
     giri = []
     if stato.get("_tempi_crypto") != str(ieri.date()):      # la giornata delle crypto finisce a mezzanotte UTC
@@ -443,24 +465,33 @@ def rimbalzi_tempi(ora, stato, secco, dati):
         b = dict(scarica_borsa(oggi)[0])
         b.update({t: dati[t, "1d"] for t, *_ in MATERIE if (t, "1d") in dati and dati[t, "1d"].index[-1] == oggi})
         giri.append(("_tempi_borsa", oggi, b, len(RIMB["azioni"]) + len(MATERIE), ora.tz_convert(NY).hour >= 19))
-    f = ARCHIVIO / "tempi.json"
+    f, fs = ARCHIVIO / "tempi.json", ARCHIVIO / "scatti.json"
+    vix = scarica_vix() if giri else None
     for chiave, g, barre, attesi, ultimo in giri:
         mem = T.leggi(f)
         prima = json.dumps(mem)
         T.segui(mem, barre)
         n = T.nuovi(mem, barre, base["segnali"])
         print(f"Tempi di risalita ({chiave[7:]}, {g.date()}): {len(barre)} titoli su {attesi}, {len(n)} segnali, {len(mem['aperti'])} casi aperti, {len(mem['chiusi'])} chiusi.")
-        for txt in T.testi(n, base["prova"], mem, lambda t: NOME.get(t) or NOMI_USA.get(t, t), soldi):
+        ms = SC.leggi(fs)
+        prima_s = json.dumps(ms)
+        SC.segui(ms, barre)
+        ns = SC.nuovi(ms, barre, bs["segnali"], vix)
+        print(f"Risalite improvvise ({chiave[7:]}): {len(ns)} segnali, {len(ms['aperti'])} casi aperti, {len(ms['chiusi'])} chiusi. VIX: {'non disponibile' if vix is None else round(float(vix.iloc[-1]), 1)}")
+        nome = lambda t: NOME.get(t) or NOMI_USA.get(t, t)
+        for txt in T.testi(n, base["prova"], mem, nome, soldi) + SC.testi(ns, bs["prova"], bs["simili"], ms, vix, nome, soldi):
             print(txt) if secco else invia(txt)
         if secco:
             continue
         ARCHIVIO.mkdir(exist_ok=True)
-        if json.dumps(mem) != prima:
+        cambiato = json.dumps(mem) != prima or json.dumps(ms) != prima_s
+        if cambiato:
             f.write_text(json.dumps(mem))
+            fs.write_text(json.dumps(ms))
         # se manca qualche titolo si riprova al giro dopo, ma non all'infinito
         if len(barre) == attesi or ultimo:
             stato[chiave] = str(g.date())
-        elif json.dumps(mem) != prima:
+        elif cambiato:
             stato[chiave + "_parziale"] = ora.isoformat()      # cambia lo stato: cosi' la cache viene salvata
         STATO.write_text(json.dumps(stato))
 
