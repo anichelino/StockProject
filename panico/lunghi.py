@@ -72,9 +72,23 @@ def aiuta(r):
     return bool(n >= 4 and a / n >= r["norm"][1] + .1 and r["su"][1][1] is not None and r["su"][1][1] > r["sempre"][1])
 
 
-def riassunto(D, nomi):
+MATERIE = ("GLD", "SLV", "CPER", "USO", "UNG", "WEAT", "COCO.L")
+MERCATO_GIU = 10          # S&P 500 almeno -10% dal massimo di 2 mesi: crolla tutto il mercato
+
+
+def mercato(titoli, sp):
+    """Tutte le azioni insieme: meta' del calo recuperata, divisa secondo quanto aveva perso l'S&P 500 in 2 mesi il giorno dell'avviso."""
+    s, out = pd.Series(-cali(sp, FINESTRA[False])[0], sp.index), {}
+    for k in ("insieme", "sola"):
+        x = [(c, r["norm"]) for t, r in titoli.items() if not cr(t) and t not in MATERIE for c, m in ((c, s.asof(pd.Timestamp(c[0]))) for c in r["casi"]) if c[7][1] and (m <= -MERCATO_GIU) == (k == "insieme")]
+        if x:
+            out[k] = dict(n=len(x), mesi=len({c[0][:7] for c, _ in x}), ok=sum(c[5] is not None and c[5] <= 92 for c, _ in x), norm=round(float(np.mean([n[1] for _, n in x])), 3), su=round(float(np.median([c[3] for c, _ in x])), 1))
+    return out
+
+
+def riassunto(D, nomi, sp=None):
     out = {t: dict(nome=nomi(t), **studia(t, D[t])) for t in SOGLIE if t in D}
-    return dict(titoli=out, tappe=NOMI_TAPPE, soglie=SOGLIE)
+    return dict(titoli=out, tappe=NOMI_TAPPE, soglie=SOGLIE, mercato=mercato(out, sp) if sp is not None else {})
 
 
 # ---------------------------------------------------------------- dal vivo
@@ -95,12 +109,19 @@ def tempo(g):
     return "piu' di 6 mesi" if g is None else f"{g} giorni" if g < 14 else f"{round(g / 7)} settimane" if g < 60 else f"{round(g / 30.4)} mesi"
 
 
-def testi(n, titoli, nome, soldi):
+def testi(n, titoli, nome, soldi, conti=None, sp=None):
+    """conti: numeri di mercato(). sp: % dell'S&P 500 dal massimo di 2 mesi."""
     out = []
     for c in n:
         s, p, meta = titoli[c["t"]], c["prezzo"], (c["prezzo"] + c["massimo"]) / 2
         r = ["📉 CROLLO LUNGO: POSSIBILE RIPRESA IN MESI", "", f"▶ {nome(c['t'])}: {c['calo']:.0f}% in 2 mesi", f"Ora {soldi(p)}, il massimo degli ultimi 2 mesi era {soldi(c['massimo'])}.", "",
              f"E' un calo raro: dal {max(2010, int(s['dal'][:4]))} e' successo {s['n']} volte."]
+        k = None if sp is None or cr(c["t"]) or c["t"] in MATERIE else "insieme" if sp <= -MERCATO_GIU else "sola"
+        if k:
+            r.append(f"🇺🇸 S&P 500 negli stessi 2 mesi: {sp:+.0f}%. " + ("Crolla tutto il mercato." if k == "insieme" else "Il calo e' soprattutto dell'azione."))
+            if m := (conti or {}).get(k):
+                r.append(f"   In questa situazione le azioni hanno recuperato meta' del calo entro 3 mesi {m['ok']} volte su {m['n']} (di solito {round(m['norm'] * 10)} su 10).")
+            r.append("")
         r.append("📈 DI QUANTO risale di solito (tra parentesi, senza crollo):")
         r += [f"   entro {e}: fino a {v[1]:+.0f}% ({w:+.0f}%)" for e, v, w in zip(NOMI_TAPPE, s["su"], s["sempre"]) if v[1] is not None]
         r += [f"⏱ Meta' del calo recuperata ({soldi(meta)}) in: {tempo(s['tempo'])}", "🎯 QUANTE VOLTE ha recuperato meta' del calo (tra parentesi, lo stesso rialzo senza crollo):"]

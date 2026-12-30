@@ -253,9 +253,9 @@ def importanti(cart, ora):
     return dati
 
 
-def fai_lampo(giorni, ore, q15, ora):
+def fai_lampo(giorni, ore, q15, ora, sp):
     """Crolli veloci dei titoli piu' importanti: di quanto risale e in quanto tempo."""
-    r = LA.riassunto({t: T.pulisci(t, d) for t, d in giorni.items()}, ore, q15, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t), ora)
+    r = LA.riassunto({t: T.pulisci(t, d) for t, d in giorni.items()}, ore, q15, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t), ora, sp)
     if len(r["regole"]) != len(LA.REGOLE):
         raise ValueError(f"crolli veloci: {len(r['regole'])} regole su {len(LA.REGOLE)}")
     return r
@@ -393,12 +393,12 @@ def main(archivio, storico):
     out["scatti"] = fai_scatti(*tg, fai_vix(storico / "azioni", ora), ora)
     dati27, altre = I.leggi(archivio)[0], importanti(storico / "importanti", ora)
     ore = {**{t: d for (t, p), d in dati27.items() if p == "1h"}, **{t: d for (t, p), d in az.items() if p == "1h"}, **{t: altre[t, "1h"] for t in LA.NUOVE if (t, "1h") in altre}}
-    out["lampo"] = fai_lampo({**tg[0], **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, {t: d for t, d in ore.items() if LA.GRUPPI.get(t, "crypto") != "crypto"}, cr, ora)
+    out["lampo"] = fai_lampo({**tg[0], **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, {t: d for t, d in ore.items() if LA.GRUPPI.get(t, "crypto") != "crypto"}, cr, ora, {"1d": az["^GSPC", "1d"].Close, "1h": az["SPY", "1h"].Close})
     try:        # non si usano ancora: si conservano perche' Yahoo li cancella dopo 60 giorni
         print("Azioni a 15 minuti conservate:", len(quarti(storico / "minuti", sorted({t for t, x in LA.GRUPPI.items() if x != "crypto"} | set(AZ)), ora)))
     except Exception as x:
         print(f"15 minuti non conservati: {type(x).__name__}: {x}")
-    out["lunghi"] = LU.riassunto({**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t))
+    out["lunghi"] = LU.riassunto({**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}, lambda t: LA.NUOVE.get(t) or NOMI.get(t, t), az["^GSPC", "1d"].Close)
     if len(out["lunghi"]["titoli"]) != len(LU.SOGLIE):
         raise ValueError(f"crolli lunghi: {len(out['lunghi']['titoli'])} titoli su {len(LU.SOGLIE)}")
     lun = {**{t: T.pulisci(t, d) for t, d in tg[0].items()}, **{t: altre[t, "1d"] for t in LA.NUOVE if (t, "1d") in altre}}

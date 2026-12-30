@@ -411,7 +411,7 @@ _quarti = {}        # crypto a 15 minuti, gia' scaricate per i rimbalzi veloci
 
 
 def scarica_lampo(ora, dati):
-    """Barre di oggi e massimo dell'ultimo anno dei titoli importanti. Azioni e argento solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
+    """Barre di oggi, massimo dell'ultimo anno dei titoli importanti e chiusure dell'S&P 500. Azioni e argento solo a borsa aperta e fino a mezz'ora dopo la chiusura."""
     out, ny = {"1d": {}, "1h": {}, "15m": dict(_quarti)}, ora.tz_convert(NY)
     mx = {t: float(dati[t, "1d"].High.iloc[-365:].max()) for t in E_CRYPTO if (t, "1d") in dati}
     lo = ora.tz_convert("Europe/London")
@@ -424,9 +424,11 @@ def scarica_lampo(ora, dati):
                 out["1d"][LA.LONDRA] = d
     h, oggi = ny.hour + ny.minute / 60, ny.date()
     if ny.weekday() > 4 or not 9.75 <= h < 16.6:
-        return out, mx
-    tick = [t for t, g in LA.GRUPPI.items() if g != "crypto" and t != LA.LONDRA]
+        return out, mx, {}
+    titoli, sp = [t for t, g in LA.GRUPPI.items() if g != "crypto" and t != LA.LONDRA], {}
     for tf, k in (("1d", dict(period="2y", interval="1d")), ("1h", dict(period="10d", interval="1h"))):
+        S5 = "^GSPC" if tf == "1d" else "SPY"
+        tick = titoli + [S5]
         x, z = yf.download(tick, group_by="ticker", auto_adjust=False, progress=False, threads=True, **k), {}
         for _ in range(3):          # Yahoo a volte salta qualche titolo: si richiedono solo quelli
             z.update({t: d for t in tick if t not in z and t in x.columns.get_level_values(0) and len(d := x[t][COL[:4]].dropna())})
@@ -434,6 +436,10 @@ def scarica_lampo(ora, dati):
                 break
             time.sleep(1)
             x = yf.download([t for t in tick if t not in z], group_by="ticker", auto_adjust=False, progress=False, threads=True, **k)
+        if S5 in z:
+            sp[tf] = z.pop(S5).Close
+        else:
+            print("::warning::S&P 500 non scaricato: avvisi senza il confronto con il mercato")
         for t, d in z.items():
             if tf == "1d":
                 ieri = d[d.index.date < oggi]
@@ -447,7 +453,7 @@ def scarica_lampo(ora, dati):
                 d = d[(l.hour * 60 + l.minute >= 570) & (l.hour < 16)]
                 if len(d) and d.index[-1].tz_convert(NY).date() == oggi:        # altrimenti e' festivo
                     out[tf][t] = d
-    return out, mx
+    return out, mx, sp
 
 
 def risalite_lampo(ora, stato, secco, dati):
@@ -455,9 +461,9 @@ def risalite_lampo(ora, stato, secco, dati):
     regole = json.loads((QUI / "lampo.json").read_text())["regole"]
     if LAMPO.exists() and set(z := json.loads(LAMPO.read_text())["regole"]) == set(regole):
         regole = z
-    barre, mx = scarica_lampo(ora, dati)
+    barre, mx, sp = scarica_lampo(ora, dati)
     n, chiavi = [], {}
-    for c in LA.nuovi(barre, mx, ora):
+    for c in LA.nuovi(barre, mx, ora, sp):
         # azioni: uno per titolo e per passo in una seduta. Crypto: uno ogni 24 ore
         cr = c["t"] in E_CRYPTO
         k = f"lampo|{c['t']}|" + ("c" if cr else f"{c['regola'][0]}|{ora.tz_convert(NY).date()}")
@@ -497,9 +503,17 @@ def a_giorni(tick):
     return out
 
 
+def sp_2mesi(dati, g):
+    """% dell'S&P 500 sotto il massimo di 2 mesi, alla data g."""
+    d = dati.get(("^GSPC", "1d"))
+    if d is None or not len(c := d.Close.dropna()[:g]) or c.index[-1] != g:
+        return None
+    return -float(LU.cali(c, LU.FINESTRA[False])[0][-1])
+
+
 def crolli_lunghi(ora, stato, secco, dati):
     """Una volta al giorno per gruppo: titoli che hanno perso in 2 mesi quanto capita solo ogni 2 anni circa."""
-    titoli = json.loads((LUNGHI if LUNGHI.exists() else QUI / "lunghi.json").read_text())["titoli"]
+    titoli = (tutto := json.loads((LUNGHI if LUNGHI.exists() else QUI / "lunghi.json").read_text()))["titoli"]
     ieri, oggi, giri = ora.tz_localize(None).normalize() - pd.Timedelta(days=1), SE.seduta(ora), []
     if stato.get("_lunghi_crypto") != str(ieri.date()):
         b = {t: dati[t, "1d"][dati[t, "1d"].index <= ieri] for t in E_CRYPTO if (t, "1d") in dati}
@@ -512,7 +526,7 @@ def crolli_lunghi(ora, stato, secco, dati):
         rialzi_estremi(ora, stato, secco, b, g)
         n = [c for c in LU.nuovi(b) if f"lungo|{c['t']}|{g.date()}" not in stato]
         print(f"Crolli lunghi ({chiave[8:]}, {g.date()}): {len(b)} titoli su {attesi}, {len(n)} avvisi.")
-        for c, txt in zip(n, LU.testi(n, titoli, nome_di, soldi)):
+        for c, txt in zip(n, LU.testi(n, titoli, nome_di, soldi, tutto.get("mercato"), sp_2mesi(dati, g))):
             if secco:
                 print(txt)
                 continue
