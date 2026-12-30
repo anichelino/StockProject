@@ -30,6 +30,10 @@ REGOLE = {
     "o3_asml": ("asml", "1h", "3 ore", 3, 5, 25, ORE), "o1_asml": ("asml", "1h", "1 ora", 1, 4, 25, ORE), "o3_grano": ("grano", "1h", "3 ore", 3, 2, 25, ORE),
     "o5_argento": ("argento", "1h", "5 ore", 5, 7, 25, ORE), "o1_argento": ("argento", "1h", "1 ora", 1, 5, 25, ORE),
     "c15": ("crypto", "15m", "24 ore", 96, 15, 30, QUARTI), "c10": ("crypto", "15m", "3 ore", 12, 10, 30, QUARTI), "c7": ("crypto", "15m", "30 minuti", 2, 7, 30, QUARTI)}
+# Azioni: distanza dal massimo su misura. MEDIA = media dei cali piu' profondi di ogni anno, 2012-2026 (% sotto il massimo di un anno, chiusure);
+# la soglia e' l'80%: cosi' ogni titolo ci arriva in 8-11 anni su 15. Rifare con studio_soglie3.py. Gli altri titoli usano la soglia della regola.
+MEDIA = {"AAPL": 27, "GOOGL": 23, "MSFT": 20, "NVDA": 37, "AMZN": 28, "AVGO": 27, "META": 34, "TSM": 28, "TSLA": 46, "LLY": 19, "ASML": 31}
+SOTTO = {"AAPL": 21, "GOOGL": 18, "MSFT": 16, "NVDA": 30, "AMZN": 22, "AVGO": 21, "META": 27, "TSM": 22, "TSLA": 36, "LLY": 15, "ASML": 25}
 PASSO = {"1d": "1 giorno", "1h": "1 ora", "15m": "15 minuti"}
 RECENTE = {"1d": (1095, "negli ultimi 3 anni"), "1h": (365, "negli ultimi 12 mesi"), "15m": (1095, "negli ultimi 3 anni")}
 
@@ -45,9 +49,15 @@ def massimo(d, tf, giorni=None):
     return pd.Series(m.reindex(d.index.tz_convert(NY).tz_localize(None).normalize(), method="ffill").to_numpy(), index=d.index)
 
 
-def segnale(d, cod, mx):
+def lontano(t, cod=None):
+    """Quanto deve essere sotto il massimo di un anno (%) perche' l'avviso possa partire."""
+    return SOTTO.get(t) or (REGOLE[cod][5] if cod else next(r[5] for r in REGOLE.values() if r[0] == GRUPPI[t]))
+
+
+def segnale(d, cod, mx, t):
     """Barre in cui scatta la regola. mx: massimo di un anno, uno per barra o uno solo."""
-    _, tf, _, W, X, sotto, _ = REGOLE[cod]
+    _, tf, _, W, X, _, _ = REGOLE[cod]
+    sotto = lontano(t, cod)
     ok = ((d.Close / d.Close.shift(W) - 1) * 100 <= -X) & ((d.Close / mx - 1) * 100 <= -sotto)
     if tf != "1d":      # nelle ore conta solo il momento in cui diventa vera
         ok &= ~ok.shift(1, fill_value=False)
@@ -85,7 +95,7 @@ def studia(cod, D, MX, nomi, oggi):
         H = d.High.to_numpy(float)
         base[t] = [[float(np.nanmean(np.where(np.isnan(s), np.nan, s >= g))) if np.isfinite(s).any() else np.nan for s in su] for g in LIVELLI]
         u = -10 ** 9
-        for i in segnale(d, cod, MX[t]):
+        for i in segnale(d, cod, MX[t], t):
             if i < u + dist or i + 1 + r >= len(d) or not np.isfinite(p[i]):
                 continue
             u, q = i, H[i + 1 + r:i + 1 + r + tappe[-1][0]] / p[i] * 100 - 100
@@ -148,7 +158,7 @@ def riassunto(giorni, ore, quarti, nomi, oggi):
         gr, s = GRUPPI.get(t), None
         if gr and gr != "crypto":
             s = np.zeros(len(d), bool)
-            s[segnale(d, "g_" + gr, MX["1d"][t])] = True
+            s[segnale(d, "g_" + gr, MX["1d"][t], t)] = True
             if gr not in MATERIE:
                 su = ((d.Close / d.Close.shift() - 1).to_numpy() * 100 >= 10) & (d.index >= "2012")
                 presi, tutti = presi + int((su & np.r_[False, s[:-1]]).sum()), tutti + int(su.sum())
@@ -159,7 +169,7 @@ def riassunto(giorni, ore, quarti, nomi, oggi):
         if t in D[tf]:
             c = float(D[tf][t].Close.iloc[-1])
             adesso[t] = [nomi(t), float(f"{c:.6g}"), round((c / float(MX[tf][t].iloc[-1]) - 1) * 100, 1)]
-    return dict(regole=R, livelli=LIVELLI, gruppi=GRUPPI, grandi=g, presi=[presi, tutti], adesso=adesso)
+    return dict(regole=R, livelli=LIVELLI, gruppi=GRUPPI, grandi=g, presi=[presi, tutti], adesso=adesso, sotto={t: lontano(t) for t in GRUPPI}, media=MEDIA)
 
 
 # ---------------------------------------------------------------- dal vivo
@@ -175,7 +185,7 @@ def nuovi(barre, massimi, ora):
     """barre: {passo: {titolo: tabella}}, massimi: {titolo: massimo dell'ultimo anno}.
     Per i giorni l'ultima barra e' la seduta di oggi, anche se mancano pochi minuti alla chiusura."""
     out = {}
-    for cod, (gr, tf, _, W, X, sotto, _) in REGOLE.items():
+    for cod, (gr, tf, _, W, X, _, _) in REGOLE.items():
         for t, d in barre.get(tf, {}).items():
             if GRUPPI.get(t) != gr or t in out or t not in massimi:        # una regola per titolo: la prima e' la piu' importante
                 continue
@@ -186,7 +196,7 @@ def nuovi(barre, massimi, ora):
                 adesso, d = float(d.Close.iloc[-1]) if len(d) else None, d.iloc[:n]
             if len(d) <= W + 1:
                 continue
-            s = segnale(d, cod, massimi[t])
+            s = segnale(d, cod, massimi[t], t)
             if not len(s) or (s[-1] != len(d) - 1 if tf == "1d" else ora - fine(d.index[s[-1]], tf, gr == "crypto") > FRESCO[tf]):
                 continue
             i, C = int(s[-1]), d.Close
@@ -227,7 +237,7 @@ def testi(n, regole, nome, soldi, utili=lambda t: False, per_messaggio=4):
             s, p = regole[c["regola"]], c["prezzo"]
             cr, j = s["gr"] == "crypto", s["tappe"].index("1 giorno")
             g1, g7 = (LIVELLI.index(x) for x in s["obiettivi"])
-            r += ["", f"▶ {nome(c['t'])}: {c['calo']:.1f}% in {s['finestra']}", f"Ora {soldi(p)}, {abs(c['massimo']):.0f}% sotto il massimo dell'ultimo anno.", "",
+            r += ["", f"▶ {nome(c['t'])}: {c['calo']:.1f}% in {s['finestra']}", f"Ora {soldi(p)}, {abs(c['massimo']):.0f}% sotto il massimo dell'ultimo anno (soglia per questo titolo: {lontano(c['t'], c['regola'])}%).", "",
                   f"\U0001F4C8 DI QUANTO risale di solito ({s['n']} crolli simili dal {pd.Timestamp(s['dal']).year}):"]
             r += [f"   entro {e}: fino a {v[1]:+.1f}% ({soldi(p * (1 + v[1] / 100))})" for e, v in zip(s["tappe"], s["su"]) if v[1] is not None and e != "2 giorni"]
             r.append("⏱ IN QUANTO TEMPO di solito:")
